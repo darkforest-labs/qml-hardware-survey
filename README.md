@@ -10,7 +10,8 @@ techniques, side-by-side with classical baselines.
 - **One swap point**: `backends.get(name)` returns a PennyLane device.
 - **Three toy tasks** with clear classical baselines: parity, two-moons, PCA-MNIST 0/1.
 - **One result format** (`RunRecord` JSON) committed to `results/` per run.
-- **One rollup notebook** that turns those JSONs into a comparison table.
+- **One rollup script** (`scripts/rollup.py`) that turns those JSONs into a
+  comparison table (`results/SUMMARY.md`).
 
 ## What this is NOT
 
@@ -162,7 +163,7 @@ hashes, and git / hardware / billing metadata. v3 is additive over v2 and adds
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`
-for publishing to Hugging Face. It accepts both v1 and v2 records.
+for publishing to Hugging Face. It accepts v1, v2 and v3 records.
 
 ---
 

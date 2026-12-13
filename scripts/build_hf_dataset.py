@@ -10,9 +10,10 @@ Three outputs under ``datasets/qml-hardware-survey/data/``:
   ``run_id``, ``model_kind``, ``sample_idx``, ``y_true``, ``y_pred``,
   ``logits``.
 
-This script is **stdlib only** and accepts both schema v1 and v2 records;
-v1 records contribute a runs row but emit no epochs/predictions (the new
-fields default to empty and are simply skipped — the gap stays honest).
+This script is **stdlib only** and accepts schema v1, v2 and v3 records.
+v1 records contribute a runs row but emit no epochs/predictions (the newer
+fields default to empty and are simply skipped — the gap stays honest); the
+v3-only ``runs`` columns are null on older records.
 """
 
 from __future__ import annotations

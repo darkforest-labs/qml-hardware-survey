@@ -1,7 +1,7 @@
 # SV1 — Amazon Braket on-demand state-vector simulator
 
 Phase-2 first paid contact. Region `us-east-1`. Snapshot 2026-06-20.
-External register: what was observed, not interpretation.
+This note reports what was observed, not interpretation.
 
 ## Setup
 

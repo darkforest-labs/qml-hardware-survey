@@ -1,7 +1,7 @@
 # Local simulators — integration notes
 
 Captures friction encountered while running the reference config across the
-three local simulators currently wired into `qmlsurvey`. External register:
+three local simulators currently wired into `qmlsurvey`. These are
 descriptions of what was observed, not interpretations.
 
 ## Refresh — 2026-10-03
