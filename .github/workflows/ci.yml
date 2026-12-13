@@ -22,7 +22,9 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e .[dev]
+          # The braket extra brings in the free Braket local simulator, so the
+          # finite-shot path used by the paid devices is tested here too.
+          pip install -e .[dev,braket]
       - name: Ruff
         run: ruff check .
       - name: Pytest (local sims only)

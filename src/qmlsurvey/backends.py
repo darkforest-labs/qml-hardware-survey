@@ -23,20 +23,58 @@ class BackendUnavailable(RuntimeError):
     pass
 
 
+# PennyLane 0.43 deprecated `shots` on a device: shots are a QNode setting now
+# (`qml.set_shots`, present from 0.42). For the PennyLane-native simulators
+# `get_device` therefore records the requested shots on the returned device
+# instead of passing them to it, and `requested_shots` reads them back so
+# `HybridModel` can apply them to its QNode. Callers keep one swap point and
+# have no second `shots` argument to forget.
+#
+# Braket devices are different: the plugin (1.35.2) takes `shots` in its own
+# constructor and fixes its supported observables and program-set support from
+# that value at construction, so they still get shots there. PennyLane's
+# legacy-device facade emits the same deprecation warning for them; that one is
+# the plugin's to resolve, and the paid path stays as billed in sv1.md.
+_QNODE_SHOTS = hasattr(qml, "set_shots")
+_SHOTS_ATTR = "_qmlsurvey_shots"
+
+
+def _native_sim(name: str, wires: int, shots: int | None):
+    if shots is None or not _QNODE_SHOTS:  # analytic, or pennylane < 0.42
+        return qml.device(name, wires=wires, shots=shots)
+    dev = qml.device(name, wires=wires)
+    setattr(dev, _SHOTS_ATTR, int(shots))
+    return dev
+
+
+def requested_shots(device) -> int | None:
+    """Finite shot count a QNode on `device` should run with; None => analytic.
+
+    Reads what `get_device` recorded for a PennyLane-native simulator, else the
+    device's own `shots` (Braket devices, or a device built some other way).
+    """
+    shots = getattr(device, _SHOTS_ATTR, None)
+    if shots is None:
+        shots = getattr(device, "shots", None)
+        shots = getattr(shots, "total_shots", shots)
+    return int(shots) if shots else None
+
+
 def get_device(backend: str, wires: int, shots: int | None = None):
     """
     Return a PennyLane device for `backend`.
 
-    `shots=None` => analytic mode (only valid on local simulators).
+    `shots=None` => analytic mode (only valid on local simulators). For finite
+    shots, build the QNode through `HybridModel` (or apply
+    `qml.set_shots(qnode, shots=requested_shots(device))` yourself): on the
+    PennyLane-native simulators the device alone does not carry them.
     """
     if backend not in CATALOG:
         raise KeyError(f"Unknown backend {backend!r}. See catalog.CATALOG.")
     info = CATALOG[backend]
 
-    if info.name == "default.qubit":
-        return qml.device("default.qubit", wires=wires, shots=shots)
-    if info.name == "lightning.qubit":
-        return qml.device("lightning.qubit", wires=wires, shots=shots)
+    if info.name in ("default.qubit", "lightning.qubit"):
+        return _native_sim(info.name, wires, shots)
     if info.name == "braket.local.qubit":
         try:
             return qml.device("braket.local.qubit", wires=wires, shots=shots or 1000)

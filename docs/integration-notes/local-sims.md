@@ -4,6 +4,40 @@ Captures friction encountered while running the reference config across the
 three local simulators currently wired into `qmlsurvey`. These are
 descriptions of what was observed, not interpretations.
 
+## Update — 2026-12-13: shots move from the device to the QNode
+
+Follow-up to item 5 of the 2026-10-03 refresh below. Same stack as that
+refresh; also run on Python 3.10 with `pennylane==0.42.3`,
+`amazon-braket-pennylane-plugin==1.33.7`, `amazon-braket-sdk==1.110.1`.
+
+1. **`default.qubit` and `lightning.qubit` no longer get `shots=`.**
+   `backends.get_device` creates them without shots and records the request on
+   the returned device; `HybridModel` reads it back with
+   `backends.requested_shots` and applies `qml.set_shots` to its QNode. The
+   deprecation warning is gone for both, on 0.45.1 and 0.42.3 (`qml.set_shots`
+   exists in 0.42.3). Callers are unchanged: `get_device(backend, wires, shots)`
+   followed by `HybridModel(device=...)`.
+2. **The shots still reach every execution.** `qml.Tracker` on a 3-input
+   forward at shots=200 counts 3 executions / 600 shots, and one training step
+   counts 171 executions / 34,200 shots (= `3 × (1 + 2 × 28)` × 200), identical
+   on `default.qubit`, `lightning.qubit` and `braket.local.qubit` and on both
+   PennyLane versions. `tests/test_finite_shots.py` pins the forward count,
+   because the failure to avoid here is an analytic run recorded as a
+   finite-shot one.
+3. **Braket devices keep `shots=` in the constructor, and keep the warning.**
+   The plugin (1.35.2) takes `shots` as its own constructor argument and fixes
+   its supported observables and its program-set support from that value at
+   construction (`braket_device.py`, `__init__`). Creating the device without
+   shots and overriding on the QNode would change that init-time state on the
+   paid path, which cannot be re-tested without spending. So the
+   `braket.local.qubit` and `braket.aws.qubit` devices are constructed exactly
+   as in the billed SV1 runs. Their QNode now also carries the same shot count,
+   which the facade treats as a no-op when it equals the device's. PennyLane's
+   legacy-device facade still emits the deprecation warning for them on 0.45.1;
+   that one needs a plugin release, not a change here.
+4. **CI now installs the `braket` extra**, so the `braket.local.qubit` training
+   test runs on every push instead of only on a machine that has the plugin.
+
 ## Refresh — 2026-10-03
 
 Stack moved to Python 3.13 with `pennylane==0.45.1`,

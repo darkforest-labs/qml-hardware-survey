@@ -5,11 +5,13 @@ what the device actually executes, since on Braket every execution is billed.
 """
 from __future__ import annotations
 
+import warnings
+
 import pennylane as qml
 import pytest
 import torch
 
-from qmlsurvey.backends import get_device
+from qmlsurvey.backends import get_device, requested_shots
 from qmlsurvey.catalog import estimate_cost_usd, estimate_task_count
 from qmlsurvey.model import HybridModel, n_shift_params
 from qmlsurvey.runner import _train
@@ -44,7 +46,26 @@ FINITE_SHOT_BACKENDS = ["default.qubit"] + (
 def test_analytic_default_qubit_is_not_expanded():
     dev = get_device("default.qubit", wires=4, shots=None)
     model = HybridModel(4, 2, n_qubits=4, n_layers=2, device=dev)
+    assert requested_shots(dev) is None
     assert model.broadcast_expanded is False
+
+
+@pytest.mark.parametrize("backend", ["default.qubit", "lightning.qubit"])
+def test_native_sim_shots_are_set_on_the_qnode(backend: str):
+    """PennyLane >= 0.43 deprecates shots on the device. They go on the QNode
+    instead, and must still reach every execution: an analytic run recorded as a
+    finite-shot one is the failure this guards against."""
+    _, _, Xte, _ = _data()
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Setting shots on device")
+        dev = get_device(backend, wires=4, shots=200)
+        model = HybridModel(4, 2, n_qubits=4, n_layers=2, device=dev)
+    assert requested_shots(dev) == 200
+    assert model.broadcast_expanded is True
+    with qml.Tracker(dev) as tracker:
+        model(Xte)
+    assert tracker.totals["executions"] == N_TEST
+    assert tracker.totals["shots"] == N_TEST * 200
 
 
 @pytest.mark.parametrize("backend", FINITE_SHOT_BACKENDS)
@@ -52,6 +73,7 @@ def test_finite_shot_training_step_succeeds(backend: str):
     Xtr, ytr, _, _ = _data()
     dev = get_device(backend, wires=4, shots=200)
     model = HybridModel(4, 2, n_qubits=4, n_layers=2, device=dev)
+    assert requested_shots(dev) == 200
     assert model.broadcast_expanded is True
     loss = torch.nn.functional.cross_entropy(model(Xtr), ytr)
     loss.backward()  # raised NotImplementedError (#4462) before broadcast_expand
