@@ -2,6 +2,11 @@
 Runner: train the hybrid model on (backend, task), train a parameter-matched
 classical baseline on the same data, and write a RunRecord JSON to results/.
 
+With --forward-only the hybrid model is trained on analytic default.qubit
+(free) and `backend` only evaluates the test split with those weights: one
+circuit per test input, no gradients. That is the affordable way onto a paid
+device, and it separates circuit fidelity from training under noise.
+
 Hard guards:
 - QPU and cloud-sim runs require --max-cost-usd; estimated cost must fit and
   the user must type 'yes' interactively (skipped when --yes is passed).
@@ -26,7 +31,7 @@ import pennylane as qml
 import torch
 from torch import nn
 
-from . import RUNRECORD_SCHEMA_VERSION, __version__
+from . import RUNRECORD_SCHEMA_VERSION, __version__, max_workers
 from .backends import describe, device_snapshot, get_device
 from .baselines import MatchedMLP
 from .catalog import estimate_cost_usd, estimate_task_count
@@ -35,14 +40,19 @@ from .tasks import TASKS
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = REPO_ROOT / "results"
+# Where --forward-only trains the weights: analytic, free, and the backend the
+# Phase-0 reference records were made on.
+REFERENCE_BACKEND = "default.qubit"
 
 
 @dataclass
 class TrainStats:
-    final_train_acc: float
+    # final_train_acc and final_loss are None in the `quantum` block of a
+    # forward_only record: the device never saw the training split.
+    final_train_acc: float | None
     final_test_acc: float
     best_test_acc: float
-    final_loss: float
+    final_loss: float | None
     epochs: int
     wall_time_s: float
     queue_wait_s: float = 0.0
@@ -120,6 +130,17 @@ class RunRecord:
     # device_executions: qml.Tracker totals over the quantum model's training +
     # predictions ({executions, shots, ...}). Compare with estimated_tasks.
     device_executions: dict[str, Any] = field(default_factory=dict)
+    # v4 additive blocks.
+    # run_mode: "train" (train on `backend`) or "forward_only" (train on
+    # REFERENCE_BACKEND, evaluate the test split on `backend`). In forward_only
+    # mode `quantum` and predictions["quantum"] are what `backend` returned,
+    # and `epochs` is the number of reference-training epochs.
+    run_mode: str = "train"
+    # forward_only: {trained_on, training (TrainStats of the reference run),
+    # n_inputs, device_wall_s, device_expvals, reference_expvals (analytic, same
+    # weights), expval_abs_diff_max / _mean, shot_noise_sigma_max,
+    # reference_test_acc, prediction_agreement}. {} in train mode.
+    forward_only: dict[str, Any] = field(default_factory=dict)
 
     def write(self, out_dir: Path = RESULTS_DIR) -> Path:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -173,6 +194,10 @@ def _hardware_info() -> dict[str, Any]:
         "machine": platform.machine(),
         "processor": platform.processor() or "unknown",
         "cpu_count": os.cpu_count(),
+        # v4: the worker cap in force (see qmlsurvey.max_workers). Wall times
+        # are only comparable between records that agree on these.
+        "max_workers": max_workers(),
+        "torch_threads": torch.get_num_threads(),
         "torch_cuda_available": bool(torch.cuda.is_available()),
         "torch_cuda_device": (
             torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
@@ -294,6 +319,65 @@ def _train(
     )
 
 
+def _forward_compare(
+    qmodel: HybridModel,
+    ref_model: HybridModel,
+    X: torch.Tensor,
+    y: torch.Tensor,
+    shots: int | None,
+) -> tuple[TrainStats, dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """One forward pass over `X` on the target device, compared input by input
+    with the analytic reference model holding the same weights.
+
+    Returns the device's TrainStats, its predictions block, the reference's
+    predictions block, and the comparison fields of the forward_only block.
+    """
+    qmodel.eval()
+    ref_model.eval()
+    t0 = time.perf_counter()
+    with torch.no_grad():
+        dev_z = qmodel.expvals(X)
+        dev_logits = qmodel.decoder(dev_z)
+    wall = time.perf_counter() - t0
+    with torch.no_grad():
+        ref_z = ref_model.expvals(X)
+        ref_logits = ref_model.decoder(ref_z)
+    dev_pred, ref_pred = dev_logits.argmax(-1), ref_logits.argmax(-1)
+    dev_acc = float((dev_pred == y).float().mean().item())
+    diff = (dev_z - ref_z).abs()
+
+    def _preds(pred: torch.Tensor, logits: torch.Tensor) -> dict[str, Any]:
+        return {
+            "y_true": y.detach().cpu().tolist(),
+            "y_pred": pred.detach().cpu().tolist(),
+            "logits": logits.detach().cpu().to(torch.float32).tolist(),
+        }
+
+    stats = TrainStats(
+        final_train_acc=None,
+        final_test_acc=dev_acc,
+        best_test_acc=dev_acc,
+        final_loss=None,
+        epochs=0,
+        wall_time_s=wall,
+    )
+    comparison = {
+        "n_inputs": int(len(X)),
+        "device_wall_s": wall,
+        "device_expvals": dev_z.detach().cpu().to(torch.float32).tolist(),
+        "reference_expvals": ref_z.detach().cpu().to(torch.float32).tolist(),
+        "expval_abs_diff_max": float(diff.max().item()),
+        "expval_abs_diff_mean": float(diff.mean().item()),
+        # One <Z> estimated from `shots` samples has standard deviation
+        # sqrt((1 - <Z>^2) / shots), so at most 1 / sqrt(shots). Differences
+        # well beyond a few of these are not shot noise.
+        "shot_noise_sigma_max": (1.0 / shots**0.5) if shots else 0.0,
+        "reference_test_acc": float((ref_pred == y).float().mean().item()),
+        "prediction_agreement": float((dev_pred == ref_pred).float().mean().item()),
+    }
+    return stats, _preds(dev_pred, dev_logits), _preds(ref_pred, ref_logits), comparison
+
+
 def _braket_billing(tracker, est_cost: float) -> dict[str, Any]:
     """Serialise a braket.tracking.Tracker into the RunRecord billing block."""
     out: dict[str, Any] = {"estimated_cost_usd": float(est_cost)}
@@ -374,6 +458,7 @@ def run(
     out_dir: Path | None = None,
     n_train_subset: int | None = None,
     n_test_subset: int | None = None,
+    forward_only: bool = False,
 ) -> RunRecord:
     if task not in TASKS:
         raise SystemExit(f"Unknown task {task!r}. Available: {sorted(TASKS)}")
@@ -391,30 +476,55 @@ def run(
     n_train, n_test = int(len(Xtr)), int(len(Xte))
 
     info = describe(backend)
+    # Forward-only submits one circuit per test input and nothing else, which
+    # is what the training formula gives for zero epochs.
     n_tasks = estimate_task_count(
         n_train=n_train,
         n_test=n_test,
         n_qubits=n_qubits,
         n_layers=n_layers,
-        epochs=epochs,
+        epochs=0 if forward_only else epochs,
     )
     est_cost = estimate_cost_usd(backend, shots or 0, n_tasks=n_tasks)
     snapshot = device_snapshot(backend)  # {} for local sims; free otherwise.
     _confirm_cost(backend, est_cost, max_cost_usd, assume_yes, n_tasks=n_tasks, snapshot=snapshot)
 
-    device = get_device(backend, wires=n_qubits, shots=shots)
-    qmodel = HybridModel(
+    model_kwargs = dict(
         in_features=meta["in_features"],
         out_features=meta["out_features"],
         n_qubits=n_qubits,
         n_layers=n_layers,
-        device=device,
     )
+    ref_model = None
+    ref_stats = None
+    if forward_only:
+        # Train where it is free. The reference model is created at the same
+        # point of the seeded RNG stream as the model of a normal run, so its
+        # initial weights (init_params_sha256) and training match a
+        # REFERENCE_BACKEND run with the same seed and config.
+        ref_model = HybridModel(
+            device=get_device(REFERENCE_BACKEND, wires=n_qubits, shots=None), **model_kwargs
+        )
+        qinit_hash = _param_sha256(ref_model)
+        ref_stats = _train(ref_model, Xtr, ytr, Xte, yte, epochs=epochs, lr=lr)
+        print(
+            f"Reference: trained on {REFERENCE_BACKEND} (analytic), "
+            f"test={ref_stats.final_test_acc:.3f} time={ref_stats.wall_time_s:.2f}s"
+        )
+    device = get_device(backend, wires=n_qubits, shots=shots)
+    if forward_only:
+        # The target model's own random init is thrown away, so it must not
+        # advance the RNG stream the classical baseline is initialised from.
+        with torch.random.fork_rng():
+            qmodel = HybridModel(device=device, **model_kwargs)
+        qmodel.load_state_dict(ref_model.state_dict())
+    else:
+        qmodel = HybridModel(device=device, **model_kwargs)
+        qinit_hash = _param_sha256(qmodel)
     print(
         f"Quantum model parameters: {qmodel.n_total_params} "
         f"(broadcast_expanded={qmodel.broadcast_expanded}, est. device tasks={n_tasks})"
     )
-    qinit_hash = _param_sha256(qmodel)
     fingerprint = _circuit_fingerprint(qmodel, Xtr[:1])
     try:
         tracker = qml.Tracker(device)
@@ -431,19 +541,32 @@ def run(
             bill_tracker = None
     if bill_tracker is not None:
         bill_tracker.start()
+    ref_preds: dict[str, Any] = {}
+    fwd_block: dict[str, Any] = {}
+
+    def _execute() -> tuple[TrainStats, dict[str, Any]]:
+        nonlocal ref_preds, fwd_block
+        if forward_only:
+            stats, preds, ref_preds, fwd_block = _forward_compare(
+                qmodel, ref_model, Xte, yte, shots
+            )
+            return stats, preds
+        return (
+            _train(qmodel, Xtr, ytr, Xte, yte, epochs=epochs, lr=lr),
+            _predictions_block(qmodel, Xte, yte),
+        )
+
     try:
         if tracker is not None:
             with tracker:
-                qstats = _train(qmodel, Xtr, ytr, Xte, yte, epochs=epochs, lr=lr)
-                qpreds = _predictions_block(qmodel, Xte, yte)
+                qstats, qpreds = _execute()
             executions = {
                 k: (int(v) if isinstance(v, (int, float)) else v)
                 for k, v in tracker.totals.items()
                 if k in ("executions", "shots", "batches", "simulations")
             }
         else:
-            qstats = _train(qmodel, Xtr, ytr, Xte, yte, epochs=epochs, lr=lr)
-            qpreds = _predictions_block(qmodel, Xte, yte)
+            qstats, qpreds = _execute()
             executions = {}
     finally:
         if bill_tracker is not None:
@@ -458,6 +581,18 @@ def run(
         f"Quantum  : test={qstats.final_test_acc:.3f} best={qstats.best_test_acc:.3f} "
         f"time={qstats.wall_time_s:.2f}s executions={executions.get('executions', '?')}"
     )
+    if forward_only:
+        fwd_block = {
+            "trained_on": REFERENCE_BACKEND,
+            "training": asdict(ref_stats),
+            **fwd_block,
+        }
+        print(
+            f"Forward  : {fwd_block['n_inputs']} inputs on {backend}; "
+            f"max |dZ| vs analytic={fwd_block['expval_abs_diff_max']:.4f} "
+            f"(shot-noise sigma <= {fwd_block['shot_noise_sigma_max']:.4f}), "
+            f"prediction agreement={fwd_block['prediction_agreement']:.3f}"
+        )
 
     cmodel = MatchedMLP(meta["in_features"], meta["out_features"], qmodel.n_total_params)
     cinit_hash = _param_sha256(cmodel)
@@ -506,7 +641,11 @@ def run(
         hardware=_hardware_info(),
         circuit_fingerprint=fingerprint,
         init_params_sha256={"quantum": qinit_hash, "classical": cinit_hash},
-        predictions={"quantum": qpreds, "classical": cpreds},
+        predictions={
+            "quantum": qpreds,
+            "classical": cpreds,
+            **({"quantum_reference": ref_preds} if forward_only else {}),
+        },
         billing=billing,
         estimated_tasks=n_tasks,
         broadcast_expanded=qmodel.broadcast_expanded,
@@ -514,6 +653,8 @@ def run(
         n_test=n_test,
         device_snapshot=snapshot,
         device_executions=executions,
+        run_mode="forward_only" if forward_only else "train",
+        forward_only=fwd_block,
     )
     out = record.write(out_dir=out_dir or RESULTS_DIR)
     try:
@@ -550,6 +691,14 @@ def main() -> None:
         help="Use only the first k test samples (micro-batch for paid runs).",
     )
     p.add_argument(
+        "--forward-only",
+        action="store_true",
+        help=(
+            "Train on analytic default.qubit (free), then run only the test-split "
+            "forward pass on --backend with those weights: one circuit per test input."
+        ),
+    )
+    p.add_argument(
         "--out-dir",
         type=Path,
         default=None,
@@ -572,6 +721,7 @@ def main() -> None:
         out_dir=args.out_dir,
         n_train_subset=args.n_train_subset,
         n_test_subset=args.n_test_subset,
+        forward_only=args.forward_only,
     )
 
 

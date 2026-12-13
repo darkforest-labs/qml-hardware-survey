@@ -58,8 +58,8 @@ Backend: `default.qubit`, inits/cell=200, batch=32, init=uniform[-pi, pi], loss=
 
 ## Phase 2 — Braket cloud runs (paid)
 
-Estimated vs executed task counts and estimated vs billed cost, per run. `billed_s` is AWS's billed execution duration (3 s minimum per task on the on-demand simulators). `avail_at_submit` is the device's `is_available` flag when the run started.
+Estimated vs executed task counts and estimated vs billed cost, per run. `billed_s` is AWS's billed execution duration (3 s minimum per task on the on-demand simulators). `avail_at_submit` is the device's `is_available` flag when the run started. `mode` is `train`, or `forward_only` when the weights were trained on analytic `default.qubit` and the device only evaluated the test split: `epochs` is then the reference training and `q_test_acc` is what the device returned.
 
-| timestamp_utc | backend | task | n_train/n_test | epochs | shots | est_tasks | executed | est_cost_usd | billed_usd | billed_s | q_test_acc | cls_test_acc | avail_at_submit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-10-04T02:04:51+00:00 | sv1 | parity | 2/2 | 1 | 100 | 120 | 120 | 0.4500 | 0.4500 | 360.00 | 0.5000 | 0.0000 | True |
+| timestamp_utc | backend | task | mode | n_train/n_test | epochs | shots | est_tasks | executed | est_cost_usd | billed_usd | billed_s | q_test_acc | cls_test_acc | avail_at_submit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-10-04T02:04:51+00:00 | sv1 | parity | train | 2/2 | 1 | 100 | 120 | 120 | 0.4500 | 0.4500 | 360.00 | 0.5000 | 0.0000 | True |

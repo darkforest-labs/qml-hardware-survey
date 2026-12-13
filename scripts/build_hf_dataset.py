@@ -10,10 +10,10 @@ Three outputs under ``datasets/qml-hardware-survey/data/``:
   ``run_id``, ``model_kind``, ``sample_idx``, ``y_true``, ``y_pred``,
   ``logits``.
 
-This script is **stdlib only** and accepts schema v1, v2 and v3 records.
+This script is **stdlib only** and accepts schema v1 through v4 records.
 v1 records contribute a runs row but emit no epochs/predictions (the newer
 fields default to empty and are simply skipped — the gap stays honest); the
-v3-only ``runs`` columns are null on older records.
+v3 and v4 ``runs`` columns are null on older records.
 """
 
 from __future__ import annotations
@@ -56,6 +56,7 @@ def _flat_run_row(run_id: str, rec: dict[str, Any]) -> dict[str, Any]:
     )
     executions = rec.get("device_executions", {}) or {}
     snap = rec.get("device_snapshot", {}) or {}
+    fwd = rec.get("forward_only", {}) or {}  # v4; {} on a training record
     return {
         "run_id": run_id,
         "schema_version": rec.get("schema_version"),
@@ -109,6 +110,13 @@ def _flat_run_row(run_id: str, rec: dict[str, Any]) -> dict[str, Any]:
         "device_available_at_submit": snap.get("is_available"),
         "billing_billed_cost_usd": billing.get("billed_cost_usd"),
         "billing_s3_result_uri": billing.get("s3_result_uri"),
+        "run_mode": rec.get("run_mode", "train"),
+        "forward_trained_on": fwd.get("trained_on"),
+        "forward_expval_abs_diff_max": fwd.get("expval_abs_diff_max"),
+        "forward_expval_abs_diff_mean": fwd.get("expval_abs_diff_mean"),
+        "forward_prediction_agreement": fwd.get("prediction_agreement"),
+        "forward_reference_test_acc": fwd.get("reference_test_acc"),
+        "hardware_max_workers": hw.get("max_workers"),
         "notes": rec.get("notes", ""),
     }
 
@@ -122,11 +130,15 @@ def _epoch_rows(run_id: str, rec: dict[str, Any]) -> Iterator[dict[str, Any]]:
                 "model_kind": "quantum" if kind == "quantum" else "classical",
                 **entry,
             }
+    # v4 forward-only records: the training happened on the reference simulator.
+    training = (rec.get("forward_only", {}) or {}).get("training", {}) or {}
+    for entry in training.get("epoch_trace", []) or []:
+        yield {"run_id": run_id, "model_kind": "quantum_reference", **entry}
 
 
 def _prediction_rows(run_id: str, rec: dict[str, Any]) -> Iterator[dict[str, Any]]:
     preds = rec.get("predictions", {}) or {}
-    for kind in ("quantum", "classical"):
+    for kind in ("quantum", "classical", "quantum_reference"):
         block = preds.get(kind) or {}
         y_true = block.get("y_true") or []
         y_pred = block.get("y_pred") or []

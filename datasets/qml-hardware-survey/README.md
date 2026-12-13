@@ -38,7 +38,7 @@ requiring a re-run.
 
 ## Splits / configs
 
-* **runs** — one row per training run. Flat hyperparameters + final metrics
+* **runs** — one row per run. Flat hyperparameters + final metrics
   + circuit fingerprint + billing.
 * **epochs** — long format. One row per (`run_id`, `model_kind`, `epoch`)
   with `loss`, `train_acc`, `test_acc`, `grad_l2`, `param_l2`, `wall_s`.
@@ -62,6 +62,17 @@ v3 is additive and fills these `runs` columns (null on older records):
 `device_available_at_submit`. `estimated_tasks` vs `executed_tasks` and
 `estimated_cost_usd` vs `billing_billed_cost_usd` are the pairs to compare
 for any paid Braket run.
+
+v4 is additive and adds `run_mode` (`train` or `forward_only`),
+`forward_trained_on`, `forward_expval_abs_diff_max`,
+`forward_expval_abs_diff_mean`, `forward_prediction_agreement`,
+`forward_reference_test_acc` and `hardware_max_workers` to `runs`. In a
+`forward_only` run the model was trained on an analytic simulator and the
+backend only evaluated the test split: the `quantum_*` columns are what the
+backend returned, `quantum_final_train_acc` and `quantum_final_loss` are null,
+and `epochs` and `predictions` carry a third `model_kind`,
+`quantum_reference`: the training trace on the analytic simulator and that
+simulator's predictions for the same weights.
 
 ## What this dataset is not
 

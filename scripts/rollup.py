@@ -109,6 +109,7 @@ def _cloud_section(records: list[dict]) -> str:
         "timestamp_utc",
         "backend",
         "task",
+        "mode",
         "n_train/n_test",
         "epochs",
         "shots",
@@ -137,6 +138,7 @@ def _cloud_section(records: list[dict]) -> str:
                 str(r.get("timestamp_utc", "—")),
                 str(r.get("backend", "—")),
                 str(r.get("task", "—")),
+                str(r.get("run_mode", "train")),
                 f"{r.get('n_train', '—')}/{r.get('n_test', '—')}",
                 _fmt(r.get("epochs")),
                 _fmt(r.get("shots")),
@@ -289,7 +291,11 @@ def main() -> None:
             "Estimated vs executed task counts and estimated vs billed cost, per run. "
             "`billed_s` is AWS's billed execution duration (3 s minimum per task on "
             "the on-demand simulators). `avail_at_submit` is the device's "
-            "`is_available` flag when the run started.",
+            "`is_available` flag when the run started. `mode` is `train`, or "
+            "`forward_only` when the weights were trained on analytic "
+            "`default.qubit` and the device only evaluated the test split: "
+            "`epochs` is then the reference training and `q_test_acc` is what "
+            "the device returned.",
             "",
             _cloud_section(cloud),
             "",

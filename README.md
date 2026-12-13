@@ -112,6 +112,11 @@ python -m qmlsurvey.runner --backend default.qubit --task parity --epochs 30
 python -m qmlsurvey.runner --backend braket.local.qubit --task parity --epochs 1 `
     --shots 100 --n-train-subset 2 --n-test-subset 2
 
+# Free forward-only run: train on analytic default.qubit, then evaluate the
+# test split on the target with those weights. One circuit per test input.
+python -m qmlsurvey.runner --backend braket.local.qubit --task parity --shots 200 `
+    --forward-only
+
 # Pre-flight before anything paid: credentials, bucket, QPU windows and queue.
 $env:QMLSURVEY_S3_BUCKET = "amazon-braket-qmlsurvey-<account-id>"
 python scripts/doctor.py
@@ -121,14 +126,26 @@ python -m qmlsurvey.runner --backend sv1 --task parity --epochs 1 --shots 100 `
     --n-train-subset 2 --n-test-subset 2 --max-cost-usd 0.60
 ```
 
-The runner always *trains*, and training fans out into one billed task per
-parameter-shift evaluation (see hard rule 4 and "Cost reality" below). Without
-the subset flags the same SV1 command estimates about $45 per epoch and aborts
-at the cap, which is the cap doing its job. The smallest possible QPU training
-run (1 train / 1 test input, 1 epoch, 200 shots on Rigetti Cepheus) is 60
-circuit executions: at most about $23, and possibly about $6.60 if program
-sets bundle them (unverified, see the caveat under "Cost reality"). A forward-only QPU path (ROADMAP Phase 3) is not wired into
-the CLI yet.
+By default the runner *trains* on the backend, and training fans out into one
+billed task per parameter-shift evaluation (see hard rule 4 and "Cost reality"
+above). Without the subset flags the same SV1 command estimates about $45 per
+epoch and aborts at the cap, which is the cap doing its job. The smallest
+possible QPU training run (1 train / 1 test input, 1 epoch, 200 shots on
+Rigetti Cepheus) is 60 circuit executions: at most about $23, and possibly
+about $6.60 if program sets bundle them (unverified, see the caveat under
+"Cost reality").
+
+With `--forward-only` the model is trained on analytic `default.qubit`, which
+is free, and the backend runs only the test-split forward pass with those
+weights: `n_test` circuits (52 for parity; `--n-test-subset` makes it fewer).
+The record keeps the device's per-input ⟨Z⟩ next to the analytic values for
+the same weights, so circuit fidelity can be read separately from training
+under noise. This mode has been run on the local simulators only; no
+forward-only call has been billed yet.
+
+Runs use at most 4 CPU threads; set `QMLSURVEY_MAX_WORKERS` to change that.
+Left to their defaults, torch and OpenBLAS take every core of a desktop, and
+these 4-qubit workloads finish no sooner (measured in `local-sims.md`).
 
 ## Reference configuration
 
@@ -154,16 +171,20 @@ python scripts/run_phase0.py
 See [pyproject.toml](pyproject.toml) for deps. Code lives in `src/qmlsurvey/`,
 per-backend integration notes live in `docs/integration-notes/`, every run
 writes a JSON to `results/`. The `RunRecord` schema is versioned via
-`qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `3`). v2 is additive over v1
+`qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `4`). v2 is additive over v1
 and adds per-epoch trace, test-set predictions, circuit fingerprint, init
 hashes, and git / hardware / billing metadata. v3 is additive over v2 and adds
 `estimated_tasks`, `broadcast_expanded`, a pre-submission `device_snapshot`
 (status, availability, queue depth, execution windows) and `device_executions`
-(`qml.Tracker` totals, to reconcile against the estimate and the bill).
+(`qml.Tracker` totals, to reconcile against the estimate and the bill). v4 is
+additive over v3 and adds `run_mode` (`train` or `forward_only`) and the
+`forward_only` block. In a forward-only record `quantum` is what the backend
+returned (no training loss or train accuracy, zero epochs), and the training
+that produced the weights is under `forward_only.training`.
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`
-for publishing to Hugging Face. It accepts v1, v2 and v3 records.
+for publishing to Hugging Face. It accepts v1 through v4 records.
 
 ---
 

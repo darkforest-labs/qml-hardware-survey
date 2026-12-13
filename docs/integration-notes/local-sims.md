@@ -52,6 +52,38 @@ refresh; also run on Python 3.10 with `pennylane==0.42.3`,
    `pyproject.toml` only sets a floor (`>=1.30`), so a fresh install on
    Python 3.11 or later gets 1.36 (CI did on 3.11–3.13; Python 3.10 resolves
    to 1.33.7). Before a paid call, check which one is installed.
+7. **Forward-only mode, local check.** `--forward-only` trains on analytic
+   `default.qubit` and runs only the test split on the target. On
+   `braket.local.qubit` at shots=200, parity, 30 reference epochs: 52 inputs,
+   52 executions (estimate 52), 2.2 s. Test accuracy 1.000 on the device and
+   on the analytic reference, predictions agree on all 52 inputs. The largest
+   difference between a sampled ⟨Z⟩ and its analytic value is 0.167 over the
+   208 values, against a per-value shot-noise standard deviation of at most
+   0.071; that is the size shot noise alone produces on a noiseless simulator.
+   The weights sent to the target are those of a plain `default.qubit` run
+   with the same seed (same init hash and training loss; pinned by
+   `tests/test_forward_only.py`).
+8. **Thread pools, not the simulators, were taking the machine.** On a 14-core
+   / 20-thread desktop torch starts 14 threads and OpenBLAS 20. Average busy
+   cores (process CPU time / wall time) for five workloads, capped at 2
+   threads and at the library defaults:
+
+   | Workload | 2 threads: wall, cores | defaults: wall, cores |
+   |---|---|---|
+   | `default.qubit` parity, 30 epochs, analytic | 3.1 s, 1.2 | 3.7 s, 7.6 |
+   | `default.qubit` mnist_pca, 30 epochs, analytic | 12.9 s, 1.1 | 13.5 s, 2.5 |
+   | `lightning.qubit` parity, 5 epochs, analytic | 7.4 s, 1.4 | 8.6 s, 6.4 |
+   | `braket.local.qubit` forward-only, 52 inputs | 3.7 s, 1.2 | 4.4 s, 6.5 |
+   | `default.qubit` 12 qubits × 8 layers, 6 gradients | 1.7 s, 2.0 | 2.2 s, 13.9 |
+
+   One run each, with another job holding about 13 logical cores at the time
+   and the capped run made first, so the wall times are indicative only. The
+   core counts are the finding: the defaults burn 2 to 14 cores for no gain at
+   this circuit size. `qmlsurvey.max_workers()` now caps torch, OpenMP and
+   BLAS at 4 threads unless `QMLSURVEY_MAX_WORKERS` says otherwise, and each
+   record stores the cap under `hardware`. The Braket local simulator's
+   process pool is not involved: the plugin runs a batch sequentially unless
+   the device is created with `parallel=True`.
 
 ## Refresh — 2026-10-03
 

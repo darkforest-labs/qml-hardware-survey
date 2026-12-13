@@ -41,7 +41,7 @@ def _make_record() -> RunRecord:
 
 
 def test_schema_version_pinned():
-    assert RUNRECORD_SCHEMA_VERSION == 3
+    assert RUNRECORD_SCHEMA_VERSION == 4
 
 
 def test_record_round_trips_through_json(tmp_path: Path):
@@ -55,6 +55,9 @@ def test_record_round_trips_through_json(tmp_path: Path):
     # v3 additive blocks default to empty.
     assert payload["device_snapshot"] == {}
     assert payload["device_executions"] == {}
+    # v4 additive fields default to a plain training record.
+    assert payload["run_mode"] == "train"
+    assert payload["forward_only"] == {}
     # Round-trip equality (modulo dataclass <-> dict).
     assert payload == asdict(record)
 

@@ -36,7 +36,12 @@ import pennylane as qml
 import torch
 from torch import nn
 
+from . import max_workers
 from .backends import requested_shots
+
+# Only ever lowers: covers the case where torch was imported before this
+# package set the thread environment variables (see qmlsurvey/__init__.py).
+torch.set_num_threads(min(torch.get_num_threads(), max_workers()))
 
 
 def n_shift_params(n_qubits: int, n_layers: int) -> int:
@@ -112,15 +117,19 @@ class HybridModel(nn.Module):
             else self._qnode
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def expvals(self, x: torch.Tensor) -> torch.Tensor:
+        """Per-qubit <Z> for each input, shape (batch, n_qubits): what the
+        device returns, before the classical decoder touches it."""
         encoded = torch.tanh(self.encoder(x))  # (batch, n_qubits) in [-1, 1]
         # PennyLane returns a list of length n_qubits; stack to (batch, n_qubits).
         out = self._circuit(encoded, self.quantum_weights)
         if isinstance(out, (list, tuple)):
             out = torch.stack(out, dim=-1)
         # PennyLane expvals come back as float64; align with the rest of the model.
-        out = out.to(dtype=encoded.dtype)
-        return self.decoder(out)
+        return out.to(dtype=encoded.dtype)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.decoder(self.expvals(x))
 
     @property
     def n_quantum_params(self) -> int:
