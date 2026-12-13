@@ -37,6 +37,21 @@ refresh; also run on Python 3.10 with `pennylane==0.42.3`,
    that one needs a plugin release, not a change here.
 4. **CI now installs the `braket` extra**, so the `braket.local.qubit` training
    test runs on every push instead of only on a machine that has the plugin.
+5. **Newest installable stack checked, not adopted.** In a throwaway Python
+   3.13 environment with `amazon-braket-pennylane-plugin==1.36.1.post0`,
+   `amazon-braket-sdk==1.128.2`, `amazon-braket-default-simulator==1.43.2`,
+   `torch==2.15.0`, `numpy==2.5.5`, `scikit-learn==1.10.0` (PennyLane is still
+   0.45.1, the latest): all 24 tests pass, the three Phase-0 reference runs
+   reproduce the committed accuracy and loss fields to 1e-6, and the execution
+   and shot counts in item 2 are the same.
+6. **Plugin 1.36 is a different kind of device.** `qml.device("braket.local.qubit")`
+   returns PennyLane's `LegacyDeviceFacade` around the plugin's device on
+   1.35.2, and a `BraketLocalQubitDevice` that subclasses PennyLane's `Device`
+   directly on 1.36.1.post0. The local counts above did not change, but both
+   billed SV1 runs were made on 1.35.2 and nothing has been billed on 1.36.
+   `pyproject.toml` only sets a floor (`>=1.30`), so a fresh install on
+   Python 3.11 or later gets 1.36 (CI did on 3.11–3.13; Python 3.10 resolves
+   to 1.33.7). Before a paid call, check which one is installed.
 
 ## Refresh — 2026-10-03
 

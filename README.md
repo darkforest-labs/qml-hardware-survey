@@ -24,10 +24,10 @@ techniques, side-by-side with classical baselines.
 
 ## Backends covered
 
-Device lineup and prices are an AWS Braket snapshot **as of 2026-10-03**
-(`src/qmlsurvey/catalog.py` is the source of truth; TN1 was retired and is no
-longer listed). AWS changes these; see the catalog module header for the change
-log. Every QPU also publishes UTC **execution windows**; outside them a task
+Device lineup and prices are an AWS Braket snapshot **as of 2026-12-13**
+(unchanged since 2026-10-03; `src/qmlsurvey/catalog.py` is the source of
+truth; TN1 was retired and is no longer listed). AWS changes these; see the
+catalog module header for the change log. Every QPU also publishes UTC **execution windows**; outside them a task
 queues until the window opens. `python scripts/doctor.py` shows each QPU's
 status, in-window flag and queue depth live.
 

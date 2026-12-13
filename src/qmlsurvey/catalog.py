@@ -7,11 +7,22 @@ estimate costs and gate operations without a network round-trip.
 
 Update as AWS changes pricing or device availability.
 
-Snapshot as of 2026-10-03. Sources: AWS Braket pricing page
-(<https://aws.amazon.com/braket/pricing/>), the supported-devices doc
-(<https://docs.aws.amazon.com/braket/latest/developerguide/braket-devices.html>),
-and a live ``search_devices`` + ``AwsDevice.properties`` sweep over all five
-Braket regions on 2026-10-03.
+Snapshot as of 2026-12-13. Sources: AWS Braket pricing page
+(<https://aws.amazon.com/braket/pricing/>) for the per-task fee and the
+simulator minimum, and a live ``AwsDevice.get_devices`` +
+``AwsDevice.properties`` sweep on 2026-12-13 for everything else. The
+supported-devices doc was last read for the 2026-10-03 snapshot.
+Notable changes since the 2026-10 snapshot:
+  - None to this catalog's numbers: per-shot / per-minute prices, the $0.30
+    task fee and API qubit counts are the same for every in-catalog device,
+    and the non-retired roster is the same nine devices.
+  - IonQ Forte-1 is OFFLINE again; Forte-Enterprise-1 is ONLINE.
+  - Execution windows moved on Cepheus, Garnet and Emerald (Cepheus's daily
+    gaps were 07-09 and 19-21 UTC, now 02-04 and 14-16). They are not stable
+    over ten weeks, which is why they are fetched live and never copied here.
+  - Every in-catalog QPU still advertises the program-set action
+    (``maximumExecutables=100``); SV1 and DM1 still do not. The pricing page
+    does not say how a program set is billed.
 Notable changes since the 2026-06 snapshot:
   - TN1 (tensor-network simulator) is RETIRED in every region; dropped.
   - Cepheus-1-108Q reports ``qubitCount=107`` via the API (108 nominal).
@@ -149,7 +160,7 @@ CATALOG: dict[str, BackendInfo] = {
         per_task_fee_usd=0.30,
         region="us-east-1",
         notes="Trapped ion, all-to-all connectivity. Replaces Aria-1 (retired). "
-        "ONLINE on 2026-10-03 (was OFFLINE at the 2026-06 snapshot). "
+        "OFFLINE on 2026-12-13 (ONLINE on 2026-10-03, OFFLINE in 2026-06). "
         "Forte-Enterprise-1 (.../qpu/ionq/Forte-Enterprise-1) is a sibling at "
         "the same per-shot price with a near-24/7 execution window.",
     ),

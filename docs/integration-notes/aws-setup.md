@@ -232,3 +232,47 @@ Findings:
 4. **This AWS account is shared with `rydberg-playground`** (Aquila runs,
    ≈ $68.50 estimated spend to date there). Cost Explorer totals will mix the
    two projects unless filtered by device ARN or tag.
+
+## 10. Re-check 2026-12-13 — devices, windows, queue
+
+`AwsDevice.get_devices()` plus `AwsDevice.properties` and `queue_depth()` for
+each device, at 2026-12-13 ~23:00 UTC (a Sunday). Observed, not interpreted:
+
+| Device | Status | API `qubitCount` | Price | Queue (Normal) | Execution windows (UTC) |
+|---|---|---|---|---|---|
+| Rigetti Cepheus-1-108Q | ONLINE, in window | 107 | $0.000425/shot + $0.30/task | 24 | every day 00:00–01:59, 04:00–13:59, 16:00–23:59 |
+| IQM Garnet | PAUSED | 20 | $0.00145/shot + $0.30/task | 4 | weekdays 00:00–01:14, 02:45–23:59 |
+| IQM Emerald | PAUSED | 54 | $0.0016/shot + $0.30/task | 238 | weekdays 00:00–03:14, 05:30–23:59 |
+| AQT Ibex-Q1 | PAUSED | 12 | $0.0235/shot + $0.30/task | 5 | Mon 11–15, Tue/Wed/Fri 08–15 |
+| IonQ Forte-1 | **OFFLINE** | 36 | $0.08/shot + $0.30/task | 1 | daily, 30-min gap at 18:00 (14:00–20:00 Wed) |
+| IonQ Forte-Enterprise-1 | ONLINE, in window | 36 | $0.08/shot + $0.30/task | 217 | daily, gap Thu 08:00–14:00 |
+| QuEra Aquila (out of scope) | ONLINE, in window | 256 | $0.01/shot + $0.30/task | 165 | Fri 04:00 → Mon 03:59 with gaps |
+| SV1 / DM1 | ONLINE | 34 / 17 | $0.075/min, 3 s minimum per task | 0 | always |
+
+Per-shot and per-minute prices are `properties.service.deviceCost`. The $0.30
+task fee and the 3-second simulator minimum are from the pricing page, read
+the same day; that page shows a per-minute rate for SV1 only, as in October.
+
+Findings:
+
+1. **Nothing in `catalog.py` changed.** Prices, API qubit counts and the
+   non-retired roster are the same as on 2026-10-03.
+2. **Execution windows moved on three of the five in-catalog QPUs in ten
+   weeks.** Cepheus's daily gaps went from 07–09 and 19–21 UTC to 02–04 and
+   14–16. Garnet went from two gaps (01:29–03:15, 15:29–17:15) to one
+   (01:14–02:45). Emerald's gap went from 03:29–07:20 to 03:14–05:30. AQT and
+   both IonQ devices kept their windows. A window written into a plan is stale
+   by the time it is used; `doctor` and `device_snapshot` read them live.
+3. **`PAUSED` is a status these notes had not recorded.** Outside their
+   windows the two IQM devices and AQT now report `PAUSED`; on Saturday
+   2026-10-03 they reported `ONLINE` with `is_available=False`. A submitted
+   task queues in both cases.
+4. **IonQ Forte-1 has been OFFLINE, ONLINE and OFFLINE across the three
+   snapshots** (June, October, December). Forte-Enterprise-1 was ONLINE each
+   time at the same per-shot price; it now has 217 tasks queued.
+5. **Queues are no longer empty.** In October every in-catalog queue was 0–4.
+   Now Cepheus has 24 and Emerald 238.
+6. **Program sets are still advertised and still unpriced in public.** Every
+   in-catalog QPU reports `maximumExecutables=100`; SV1 and DM1 report no
+   program-set action. The pricing page does not mention program sets, so the
+   QPU cost model is still settled only by a billed call (ROADMAP Phase 3).
