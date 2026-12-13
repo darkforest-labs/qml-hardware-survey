@@ -10,7 +10,7 @@ External register: what was observed, not interpretation.
 - Device ARN: `arn:aws:braket:::device/quantum-simulator/amazon/sv1`.
 - Credentials: IAM user access key (`shared-credentials-file`), region
   `us-east-1`.
-- S3 results bucket: `amazon-braket-qmlsurvey-290318879194` (us-east-1),
+- S3 results bucket: `amazon-braket-qmlsurvey-<account-id>` (us-east-1),
   public access fully blocked. **Braket requires the bucket name to start with
   `amazon-braket-`** — see Findings.
 - `python scripts/doctor.py` with `QMLSURVEY_S3_BUCKET` set: all required

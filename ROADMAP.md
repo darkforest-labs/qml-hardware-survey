@@ -1,9 +1,9 @@
 # Roadmap: qml-hardware-survey
 
-Framed per `epistemological_style_guide.md`: this project is a **capability
-probe / integration survey**, not a research program. Deliverables are
-integration notes, run records, and a comparison table — not claims about
-quantum advantage. Each phase has a concrete exit condition and a cost ceiling.
+This project is a **capability probe / integration survey**, not a research
+program. Deliverables are integration notes, run records, and a comparison
+table — not claims about quantum advantage. Each phase has a concrete exit
+condition and a cost ceiling.
 
 Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` skipped
 
@@ -99,7 +99,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` ski
 - [ ] What this is **not**: a benchmark paper, a claim about QML performance trends, or anything generalizable beyond "a small hybrid model on these QPUs as of \[date]."
 - [ ] Tag a `v0.1.0` release pinning the schema and result set.
 
-**Exit:** repo is in a state where the README, SUMMARY, and integration notes are mutually consistent and a domain reader (per the style guide's honest-description test) wouldn't bounce off it.
+**Exit:** repo is in a state where the README, SUMMARY, and integration notes are mutually consistent and a skeptical domain reader wouldn't bounce off it as overclaiming.
 
 ---
 
@@ -109,7 +109,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` ski
 - **Schema stability.** Bump `schema_version` if `RunRecord` fields change; keep a migration path for old JSONs in the rollup.
 - **LOC budget.** README targets ~600 LOC. New code (doctor script, rollup, schema test) puts pressure on this — prefer extending existing modules over adding new ones.
 - **Backend additions.** New backend = new `BackendInfo` in `CATALOG` + one branch in `backends.get_device` + one integration note. Refuse to add anything else; that's the discipline that makes the swap-point claim true.
-- **Style-guide check before any external write-up.** Run anything in `docs/findings.md` or a future webpage description through the patterns list in `epistemological_style_guide.md`.
+- **Honest-description check before any external write-up.** Anything in `docs/findings.md` or a future webpage description must report what was measured, separate it from interpretation, and never present a simulator run as a hardware result. Every sentence should be defensible to a skeptical domain reader.
 
 ---
 

@@ -12,3 +12,4 @@ htmlcov/
 .ipynb_checkpoints/
 .env
 .aws/
+epistemological_style_guide.md
