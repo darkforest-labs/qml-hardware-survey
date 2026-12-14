@@ -151,8 +151,11 @@ Before invoking anything against `sv1` or `dm1`:
    printed task count matches the estimate.
 5. For QPUs: the doctor line for the device says `in-window`. Outside the
    window the task queues (and the session blocks) until the window opens.
-6. Afterwards, confirm nothing is left running: `search_quantum_tasks` for
-   `CREATED` / `QUEUED` / `RUNNING` in each region should return zero.
+6. Afterwards, confirm nothing of this project's is left running:
+   `search_quantum_tasks` for `CREATED` / `QUEUED` / `RUNNING` in each region.
+   The account is shared with another project, so read the device and creation
+   time of anything listed before concluding it is ours, and never cancel a
+   task this project did not create.
 
 ## 8. Live preflight result — 2026-06-19
 

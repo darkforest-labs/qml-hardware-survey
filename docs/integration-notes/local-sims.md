@@ -135,9 +135,9 @@ runs on the SDK's local density-matrix simulator (`backend="braket_dm"`);
    `rx` / `rz` / `cz` circuit Cepheus compiles it to, and has no crosstalk or
    decoherence. A Cepheus forward pass at 100 shots that came back with an RMS
    near 1 would be more surprising than one well above 4.
-6. **`dm1` has not been called.** The planned call is the first 4 test inputs
-   at 100 shots with these probabilities: 4 tasks, about $0.015. Its dry run
-   on the local density-matrix simulator executed 4 tasks.
+6. **`dm1` was called with this model later the same day** (first 4 test
+   inputs, 100 shots, 4 tasks, $0.015). Its values agree with this local
+   simulator within sampling error; see `dm1.md`.
 
 ## Refresh — 2026-10-03
 

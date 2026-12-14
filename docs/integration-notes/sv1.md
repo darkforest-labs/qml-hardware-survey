@@ -90,7 +90,9 @@ discipline, do **not** raise caps to compensate — fix the estimator.
 - 2026-06-20 inference call: **$0.0075**.
 - 2026-10-04 micro-training run: **$0.4500**.
 - 2026-12-13 forward-only rehearsal: **$0.0150**.
-- Phase-2 cumulative: **$0.4725** of the $1.00 cap.
+- SV1 total: **$0.4725**.
+- 2026-12-14 DM1 forward-only call (`dm1.md`): **$0.0150**.
+- Phase-2 cumulative: **$0.4875** of the $1.00 cap.
 
 ## Update 2026-10-03 — training path now reachable, and what it would cost
 
@@ -161,7 +163,8 @@ accuracy; it was 0.5).
    computed, optimizer stepped, parameters changed (`param_l2` recorded). This
    is the first time the project has trained — rather than only inferred —
    through `braket.aws.qubit`. Still inferred, not confirmed, for `dm1` and
-   for QPUs; the code path is identical but the devices are not.
+   for QPUs; the code path is identical but the devices are not. *(2026-12-14:
+   `dm1` has since run a forward pass, not training; see `dm1.md`.)*
 5. **Wall time is submit/poll bound.** 2.6 s per task at `poll_interval=1 s`,
    strictly sequential. The plugin accepts `parallel=True`; untested here and
    not needed for 120 tasks, but a Phase-3 forward pass over 52 test inputs

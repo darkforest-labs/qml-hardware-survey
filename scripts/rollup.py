@@ -113,12 +113,15 @@ def _cloud_section(records: list[dict]) -> str:
         "n_train/n_test",
         "epochs",
         "shots",
+        "noise",
         "est_tasks",
         "executed",
+        "aws_tasks",
         "est_cost_usd",
         "billed_usd",
         "billed_s",
         "q_test_acc",
+        "dz_sigma_rms",
         "cls_test_acc",
         "avail_at_submit",
     ]
@@ -131,8 +134,15 @@ def _cloud_section(records: list[dict]) -> str:
         snap = r.get("device_snapshot", {}) or {}
         stats = b.get("quantum_tasks_statistics", {}) or {}
         billed_s = None
+        aws_tasks = None
         for st in stats.values():
-            billed_s = (billed_s or 0.0) + float(st.get("billed_execution_duration_s", 0.0))
+            # QPU tasks carry no billed duration; leave the cell empty for them.
+            if "billed_execution_duration_s" in st:
+                billed_s = (billed_s or 0.0) + float(st["billed_execution_duration_s"])
+            aws_tasks = (aws_tasks or 0) + sum((st.get("tasks") or {}).values())
+        noise = r.get("noise_model") or {}
+        noise_s = ", ".join(f"{k.replace('depolarizing_', '')} {v:g}" for k, v in noise.items())
+        fwd = r.get("forward_only") or {}
         rows.append(
             [
                 str(r.get("timestamp_utc", "—")),
@@ -142,12 +152,15 @@ def _cloud_section(records: list[dict]) -> str:
                 f"{r.get('n_train', '—')}/{r.get('n_test', '—')}",
                 _fmt(r.get("epochs")),
                 _fmt(r.get("shots")),
+                noise_s or "—",
                 _fmt(r.get("estimated_tasks")),
                 _fmt(ex.get("executions")),
+                _fmt(aws_tasks),
                 _fmt(r.get("estimated_cost_usd"), "acc"),
                 _fmt(b.get("billed_cost_usd"), "acc"),
                 _fmt(billed_s, "wall"),
                 _fmt(q.get("final_test_acc"), "acc"),
+                _fmt(fwd.get("expval_diff_over_sigma_rms"), "wall"),
                 _fmt(c.get("final_test_acc"), "acc"),
                 str(snap.get("is_available", "—")),
             ]
@@ -295,7 +308,13 @@ def main() -> None:
             "`forward_only` when the weights were trained on analytic "
             "`default.qubit` and the device only evaluated the test split: "
             "`epochs` is then the reference training and `q_test_acc` is what "
-            "the device returned.",
+            "the device returned. `executed` is PennyLane's count of device "
+            "executions and `aws_tasks` is the Braket SDK tracker's count of "
+            "tasks; they differ when the plugin bundles circuits into one "
+            "program-set task. `noise` is the gate-depolarizing model injected "
+            "into a density-matrix simulator, if any. `dz_sigma_rms` is the RMS "
+            "difference between device and analytic ⟨Z⟩ in shot-noise units "
+            "(forward-only records from schema v5 on); 1 is sampling error alone.",
             "",
             _cloud_section(cloud),
             "",
