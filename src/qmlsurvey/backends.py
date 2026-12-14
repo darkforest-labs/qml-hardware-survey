@@ -60,9 +60,57 @@ def requested_shots(device) -> int | None:
     return int(shots) if shots else None
 
 
-def get_device(backend: str, wires: int, shots: int | None = None):
+NOISE_KEYS = ("depolarizing_1q", "depolarizing_2q")
+
+
+def _braket_noise_model(noise: dict[str, float]):
+    """A deliberately simple Braket noise model from two probabilities.
+
+    `depolarizing_1q` after every one-qubit gate, `depolarizing_2q` (two-qubit
+    depolarizing) after every two-qubit gate. It acts on the circuit as
+    written here, not on the longer native-gate circuit a QPU compiles it to,
+    so it is a floor on what a device with those error rates would do, not a
+    prediction of it.
+
+    There is no readout-error term, on purpose. The PennyLane plugin applies
+    the noise model before it attaches the observables, so a Braket readout
+    noise (`ObservableCriteria`) finds nothing to act on and is dropped
+    without a warning (checked on plugin 1.33.7, 1.35.2 and 1.36.1.post0; see
+    docs/integration-notes/local-sims.md). A knob that does nothing would be
+    worse than no knob.
+    """
+    from braket.circuits import Gate, Noise
+    from braket.circuits.noise_model import GateCriteria, NoiseModel
+
+    unknown = sorted(set(noise) - set(NOISE_KEYS))
+    if unknown:
+        raise ValueError(f"Unknown noise keys {unknown}; expected a subset of {NOISE_KEYS}")
+    gates = [g for g in vars(Gate).values() if isinstance(g, type) and issubclass(g, Gate)]
+    model = NoiseModel()
+    if noise.get("depolarizing_1q"):
+        one_q = [g for g in gates if g.fixed_qubit_count() == 1]
+        model.add_noise(Noise.Depolarizing(noise["depolarizing_1q"]), GateCriteria(gates=one_q))
+    if noise.get("depolarizing_2q"):
+        two_q = [g for g in gates if g.fixed_qubit_count() == 2]
+        model.add_noise(
+            Noise.TwoQubitDepolarizing(noise["depolarizing_2q"]), GateCriteria(gates=two_q)
+        )
+    return model
+
+
+def get_device(
+    backend: str,
+    wires: int,
+    shots: int | None = None,
+    noise: dict[str, float] | None = None,
+):
     """
     Return a PennyLane device for `backend`.
+
+    `noise` (see `_braket_noise_model`) injects a noise model. Only a
+    density-matrix simulator can hold one: `dm1`, or `braket.local.qubit`,
+    which then runs on the local density-matrix simulator instead of the
+    state-vector one.
 
     `shots=None` => analytic mode (only valid on local simulators). For finite
     shots, build the QNode through `HybridModel` (or apply
@@ -72,12 +120,22 @@ def get_device(backend: str, wires: int, shots: int | None = None):
     if backend not in CATALOG:
         raise KeyError(f"Unknown backend {backend!r}. See catalog.CATALOG.")
     info = CATALOG[backend]
+    if noise and info.name not in ("braket.local.qubit", "dm1"):
+        raise ValueError(
+            f"Noise can only be injected on a density-matrix simulator "
+            f"(dm1 or braket.local.qubit), not {backend!r}"
+        )
 
     if info.name in ("default.qubit", "lightning.qubit"):
         return _native_sim(info.name, wires, shots)
     if info.name == "braket.local.qubit":
+        local_kwargs: dict = {}
         try:
-            return qml.device("braket.local.qubit", wires=wires, shots=shots or 1000)
+            if noise:
+                local_kwargs = {"backend": "braket_dm", "noise_model": _braket_noise_model(noise)}
+            return qml.device(
+                "braket.local.qubit", wires=wires, shots=shots or 1000, **local_kwargs
+            )
         except DeviceError as e:
             raise BackendUnavailable(
                 "amazon-braket-pennylane-plugin not installed. "
@@ -96,6 +154,8 @@ def get_device(backend: str, wires: int, shots: int | None = None):
         bucket = os.environ.get("QMLSURVEY_S3_BUCKET")
         if bucket:
             kwargs["s3_destination_folder"] = (bucket, f"qmlsurvey/{backend}")
+        if noise:
+            kwargs["noise_model"] = _braket_noise_model(noise)
         try:
             return qml.device(
                 "braket.aws.qubit",

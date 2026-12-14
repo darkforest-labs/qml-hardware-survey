@@ -85,6 +85,60 @@ refresh; also run on Python 3.10 with `pennylane==0.42.3`,
    process pool is not involved: the plugin runs a batch sequentially unless
    the device is created with `parallel=True`.
 
+## Update — 2026-12-14: injected noise on the local density-matrix simulator
+
+`get_device(..., noise=...)` and the runner's `--noise-1q` / `--noise-2q`
+build a Braket `NoiseModel`: depolarizing after every one-qubit gate and
+two-qubit depolarizing after every two-qubit gate. `braket.local.qubit` then
+runs on the SDK's local density-matrix simulator (`backend="braket_dm"`);
+`dm1` accepts the same model. Any other backend refuses it. Stack as in the
+2026-12-13 update; the tests also pass on plugin 1.33.7 and 1.36.1.post0.
+
+1. **Readout noise cannot be injected through the plugin, and the failure is
+   silent.** A Braket readout noise (`Noise.BitFlip` with `ObservableCriteria`)
+   is attached to the observables of a circuit. The plugin applies the noise
+   model while it converts the gates and adds the observables afterwards, so
+   the readout term finds nothing to act on. No error, no warning. Evidence,
+   identical on plugin 1.33.7, 1.35.2 and 1.36.1.post0: `NoiseModel.apply` on
+   a Braket circuit that already has an observable yields
+   `{Ry: 2, Depolarizing: 2, BitFlip: 1}`; the circuit the plugin runs for the
+   same model is `{Ry: 2, Depolarizing: 2}`; and ⟨Z⟩ of |0⟩ with a 0.25 readout
+   bit flip requested comes back 0.987, not 0.49. The option here therefore
+   has no readout term, and an unknown noise key is an error.
+2. **The gate noise is applied as intended.** For the reference circuit the
+   simulator runs 12 `Ry`, 16 `Rz` and 8 `CNot` (each `Rot` becomes
+   `Rz Ry Rz`), with 28 `Depolarizing` and 8 `TwoQubitDepolarizing` channels,
+   one after each gate.
+3. **Probabilities taken from Cepheus's own published calibration.** Live
+   `properties.standardized` on 2026-12-14 00:02 UTC, medians over 107 qubits
+   and 193 pairs: simultaneous one-qubit RB fidelity 0.99663, CZ interleaved
+   RB fidelity 0.98570 (isolated one-qubit RB is 0.99828; readout fidelity
+   0.968; T1 25 µs, T2 9.5 µs). Converted with `p = 3/2 (1 − F)` for
+   one-qubit depolarizing and `p = 5/4 (1 − F)` for two-qubit depolarizing:
+   **0.0051 and 0.0179**.
+4. **What that model does to the parity forward pass** (weights from 30
+   analytic epochs, all 52 test inputs, forward-only, one run each):
+
+   | run | shots | largest ⟨Z⟩ difference | difference ÷ σ, RMS | test acc | predictions agreeing |
+   |---|---|---|---|---|---|
+   | no noise (control) | 100 | 0.200 | 0.92 | 1.000 | 52 / 52 |
+   | Cepheus-median gate noise | 100 | 0.406 | 3.57 | 1.000 | 52 / 52 |
+   | Cepheus-median gate noise | 5000 | 0.257 | 24.2 | 1.000 | 52 / 52 |
+
+   The control sits near 1, as it should. With gate noise the RMS at 100
+   shots is about 3.6: values near ±1 have the smallest sampling error, so a
+   modest shrink shows up as many σ. The 5000-shot row shows the bias itself,
+   up to 0.26 in ⟨Z⟩. The classification survives in all three.
+5. **This is a floor, not a forecast, for the QPU.** The model has no readout
+   error (the published median would shrink every ⟨Z⟩ by a further factor of
+   about 0.94), acts on the circuit as written rather than on the longer
+   `rx` / `rz` / `cz` circuit Cepheus compiles it to, and has no crosstalk or
+   decoherence. A Cepheus forward pass at 100 shots that came back with an RMS
+   near 1 would be more surprising than one well above 4.
+6. **`dm1` has not been called.** The planned call is the first 4 test inputs
+   at 100 shots with these probabilities: 4 tasks, about $0.015. Its dry run
+   on the local density-matrix simulator executed 4 tasks.
+
 ## Refresh — 2026-10-03
 
 Stack moved to Python 3.13 with `pennylane==0.45.1`,

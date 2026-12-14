@@ -56,7 +56,7 @@ Backend: `default.qubit`, inits/cell=200, batch=32, init=uniform[-pi, pi], loss=
 | 10 | 1.586e-05 | 1.536e-06 | 1.333e-06 | 1.727e-06 |
 | 12 | 9.488e-06 | 2.290e-06 | 5.078e-07 | 5.860e-07 |
 
-## Phase 2 — Braket cloud runs (paid)
+## Paid Braket runs (Phase 2 onward)
 
 Estimated vs executed task counts and estimated vs billed cost, per run. `billed_s` is AWS's billed execution duration (3 s minimum per task on the on-demand simulators). `avail_at_submit` is the device's `is_available` flag when the run started. `mode` is `train`, or `forward_only` when the weights were trained on analytic `default.qubit` and the device only evaluated the test split: `epochs` is then the reference training and `q_test_acc` is what the device returned.
 

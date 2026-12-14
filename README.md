@@ -87,7 +87,11 @@ status, in-window flag and queue depth live.
 > barely changes because its per-shot price dominates either way. None of the
 > program-set figures has been billed yet; `catalog.estimate_cost_usd` still
 > returns the upper bound, so the cost cap errs on the safe side. The first
-> QPU call (ROADMAP Phase 3) is the measurement that settles it.
+> QPU call (ROADMAP Phase 3) settles how many tasks are submitted. An offline
+> rehearsal on 2026-12-14 already shows the plugin packing 4 circuits into one
+> program set, sent as a single task. What AWS charges for that task is
+> settled only by the bill: the SDK's cost tracker prices a QPU task as one
+> fee plus shots by construction, so its figure is not independent evidence.
 
 End-to-end training on hardware at this batch size is not something this
 project will buy under either cost model; see `ROADMAP.md` Phase 4 for the
@@ -116,6 +120,11 @@ python -m qmlsurvey.runner --backend braket.local.qubit --task parity --epochs 1
 # test split on the target with those weights. One circuit per test input.
 python -m qmlsurvey.runner --backend braket.local.qubit --task parity --shots 200 `
     --forward-only
+
+# Free noisy forward pass: the same, on the local density-matrix simulator
+# with an injected noise model (also accepted by dm1).
+python -m qmlsurvey.runner --backend braket.local.qubit --task parity --shots 100 `
+    --forward-only --noise-1q 0.0051 --noise-2q 0.0179
 
 # Pre-flight before anything paid: credentials, bucket, QPU windows and queue.
 $env:QMLSURVEY_S3_BUCKET = "amazon-braket-qmlsurvey-<account-id>"
@@ -172,7 +181,7 @@ python scripts/run_phase0.py
 See [pyproject.toml](pyproject.toml) for deps. Code lives in `src/qmlsurvey/`,
 per-backend integration notes live in `docs/integration-notes/`, every run
 writes a JSON to `results/`. The `RunRecord` schema is versioned via
-`qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `4`). v2 is additive over v1
+`qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `5`). v2 is additive over v1
 and adds per-epoch trace, test-set predictions, circuit fingerprint, init
 hashes, and git / hardware / billing metadata. v3 is additive over v2 and adds
 `estimated_tasks`, `broadcast_expanded`, a pre-submission `device_snapshot`
@@ -181,11 +190,14 @@ hashes, and git / hardware / billing metadata. v3 is additive over v2 and adds
 additive over v3 and adds `run_mode` (`train` or `forward_only`) and the
 `forward_only` block. In a forward-only record `quantum` is what the backend
 returned (no training loss or train accuracy, zero epochs), and the training
-that produced the weights is under `forward_only.training`.
+that produced the weights is under `forward_only.training`. v5 is additive
+over v4 and adds `noise_model` (the injected noise probabilities, empty when
+none) and, for finite-shot forward-only runs, the device-minus-analytic ⟨Z⟩
+differences in units of shot-noise σ (`expval_diff_over_sigma_rms` / `_max`).
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`
-for publishing to Hugging Face. It accepts v1 through v4 records.
+for publishing to Hugging Face. It accepts v1 through v5 records.
 
 ---
 

@@ -10,10 +10,10 @@ Three outputs under ``datasets/qml-hardware-survey/data/``:
   ``run_id``, ``model_kind``, ``sample_idx``, ``y_true``, ``y_pred``,
   ``logits``.
 
-This script is **stdlib only** and accepts schema v1 through v4 records.
+This script is **stdlib only** and accepts schema v1 through v5 records.
 v1 records contribute a runs row but emit no epochs/predictions (the newer
 fields default to empty and are simply skipped — the gap stays honest); the
-v3 and v4 ``runs`` columns are null on older records.
+v3, v4 and v5 ``runs`` columns are null on older records.
 """
 
 from __future__ import annotations
@@ -117,6 +117,11 @@ def _flat_run_row(run_id: str, rec: dict[str, Any]) -> dict[str, Any]:
         "forward_prediction_agreement": fwd.get("prediction_agreement"),
         "forward_reference_test_acc": fwd.get("reference_test_acc"),
         "hardware_max_workers": hw.get("max_workers"),
+        "forward_expval_diff_over_sigma_rms": fwd.get("expval_diff_over_sigma_rms"),
+        "forward_expval_diff_over_sigma_max": fwd.get("expval_diff_over_sigma_max"),
+        "noise_model_json": (
+            json.dumps(rec.get("noise_model"), sort_keys=True) if rec.get("noise_model") else None
+        ),
         "notes": rec.get("notes", ""),
     }
 

@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "results"
 OUT_PATH = RESULTS_DIR / "SUMMARY.md"
 
-SUPPORTED_SCHEMA = {1, 2, 3, 4}
+SUPPORTED_SCHEMA = {1, 2, 3, 4, 5}
 
 
 def _load_all() -> list[tuple[Path, dict]]:
@@ -243,7 +243,7 @@ def main() -> None:
             trainability.append((p, d))
         elif group == "phase0-reference":
             phase0.append(d)
-        elif isinstance(group, str) and group.startswith("phase2"):
+        elif isinstance(group, str) and group.startswith(("phase2", "phase3", "phase4")):
             cloud.append(d)
         else:
             other.append((p, d))
@@ -286,7 +286,7 @@ def main() -> None:
 
     if cloud:
         lines += [
-            "## Phase 2 — Braket cloud runs (paid)",
+            "## Paid Braket runs (Phase 2 onward)",
             "",
             "Estimated vs executed task counts and estimated vs billed cost, per run. "
             "`billed_s` is AWS's billed execution duration (3 s minimum per task on "

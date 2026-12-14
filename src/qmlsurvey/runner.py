@@ -141,6 +141,11 @@ class RunRecord:
     # weights), expval_abs_diff_max / _mean, shot_noise_sigma_max,
     # reference_test_acc, prediction_agreement}. {} in train mode.
     forward_only: dict[str, Any] = field(default_factory=dict)
+    # v5 additive. noise_model: probabilities injected through
+    # backends.get_device(noise=...) ({depolarizing_1q, depolarizing_2q});
+    # {} when the device ran as it is. forward_only also gains
+    # expval_diff_over_sigma_rms / _max (finite-shot runs only).
+    noise_model: dict[str, float] = field(default_factory=dict)
 
     def write(self, out_dir: Path = RESULTS_DIR) -> Path:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -375,6 +380,15 @@ def _forward_compare(
         "reference_test_acc": float((ref_pred == y).float().mean().item()),
         "prediction_agreement": float((dev_pred == ref_pred).float().mean().item()),
     }
+    if shots:
+        # Each difference in units of that value's own shot-noise sigma. Pure
+        # sampling error gives an RMS near 1; a noisy device sits above it.
+        # The variance is floored at one count so an analytic +-1 cannot
+        # divide by zero.
+        sigma = ((1.0 - ref_z**2).clamp(min=1.0 / shots) / shots).sqrt()
+        z = (dev_z - ref_z) / sigma
+        comparison["expval_diff_over_sigma_rms"] = float(z.pow(2).mean().sqrt().item())
+        comparison["expval_diff_over_sigma_max"] = float(z.abs().max().item())
     return stats, _preds(dev_pred, dev_logits), _preds(ref_pred, ref_logits), comparison
 
 
@@ -459,6 +473,7 @@ def run(
     n_train_subset: int | None = None,
     n_test_subset: int | None = None,
     forward_only: bool = False,
+    noise: dict[str, float] | None = None,
 ) -> RunRecord:
     if task not in TASKS:
         raise SystemExit(f"Unknown task {task!r}. Available: {sorted(TASKS)}")
@@ -514,7 +529,10 @@ def run(
             f"Reference: trained on {REFERENCE_BACKEND} (analytic), "
             f"test={ref_stats.final_test_acc:.3f} time={ref_stats.wall_time_s:.2f}s"
         )
-    device = get_device(backend, wires=n_qubits, shots=shots)
+    noise = {k: float(v) for k, v in (noise or {}).items() if v}
+    device = get_device(backend, wires=n_qubits, shots=shots, noise=noise or None)
+    if noise:
+        print(f"Injected noise: {noise}")
     if forward_only:
         # The target model's own random init is thrown away, so it must not
         # advance the RNG stream the classical baseline is initialised from.
@@ -595,6 +613,11 @@ def run(
             f"max |dZ| vs analytic={fwd_block['expval_abs_diff_max']:.4f} "
             f"(shot-noise sigma <= {fwd_block['shot_noise_sigma_max']:.4f}), "
             f"prediction agreement={fwd_block['prediction_agreement']:.3f}"
+            + (
+                f", diff/sigma rms={fwd_block['expval_diff_over_sigma_rms']:.2f}"
+                if "expval_diff_over_sigma_rms" in fwd_block
+                else ""
+            )
         )
 
     cmodel = MatchedMLP(meta["in_features"], meta["out_features"], qmodel.n_total_params)
@@ -658,6 +681,7 @@ def run(
         device_executions=executions,
         run_mode="forward_only" if forward_only else "train",
         forward_only=fwd_block,
+        noise_model=noise,
     )
     out = record.write(out_dir=out_dir or RESULTS_DIR)
     try:
@@ -701,6 +725,17 @@ def main() -> None:
             "forward pass on --backend with those weights: one circuit per test input."
         ),
     )
+    for flag, key, what in (
+        ("--noise-1q", "depolarizing_1q", "depolarizing probability after every one-qubit gate"),
+        ("--noise-2q", "depolarizing_2q", "two-qubit depolarizing probability after every two-qubit gate"),
+    ):
+        p.add_argument(
+            flag,
+            dest=key,
+            type=float,
+            default=None,
+            help=f"Inject noise: {what}. Density-matrix simulators only (dm1, braket.local.qubit).",
+        )
     p.add_argument(
         "--out-dir",
         type=Path,
@@ -725,6 +760,11 @@ def main() -> None:
         n_train_subset=args.n_train_subset,
         n_test_subset=args.n_test_subset,
         forward_only=args.forward_only,
+        noise={
+            k: getattr(args, k)
+            for k in ("depolarizing_1q", "depolarizing_2q")
+            if getattr(args, k) is not None
+        },
     )
 
 

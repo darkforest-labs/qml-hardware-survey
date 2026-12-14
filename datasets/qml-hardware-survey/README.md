@@ -74,6 +74,12 @@ and `epochs` and `predictions` carry a third `model_kind`,
 `quantum_reference`: the training trace on the analytic simulator and that
 simulator's predictions for the same weights.
 
+v5 is additive and adds `noise_model_json` (the gate-depolarizing probabilities
+injected into a density-matrix simulator; null when the device ran as it is) and
+`forward_expval_diff_over_sigma_rms` / `_max`: the device-minus-analytic ⟨Z⟩
+differences of a finite-shot forward-only run, in units of each value's
+shot-noise σ. An RMS near 1 is sampling error alone.
+
 ## What this dataset is not
 
 * Not an accuracy benchmark. Hybrid models here are tiny (4–12 qubits, 1–8

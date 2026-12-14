@@ -42,7 +42,7 @@ def _make_record() -> RunRecord:
 
 
 def test_schema_version_pinned():
-    assert RUNRECORD_SCHEMA_VERSION == 4
+    assert RUNRECORD_SCHEMA_VERSION == 5
 
 
 def test_rollup_accepts_the_current_schema():
@@ -69,6 +69,8 @@ def test_record_round_trips_through_json(tmp_path: Path):
     # v4 additive fields default to a plain training record.
     assert payload["run_mode"] == "train"
     assert payload["forward_only"] == {}
+    # v5 additive field: no injected noise by default.
+    assert payload["noise_model"] == {}
     # Round-trip equality (modulo dataclass <-> dict).
     assert payload == asdict(record)
 

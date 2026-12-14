@@ -91,3 +91,57 @@ def test_max_workers_reads_the_environment(monkeypatch):
 def test_torch_threads_are_capped():
     assert torch.get_num_threads() <= max_workers()
 
+
+def _braket_installed() -> bool:
+    try:
+        import braket.pennylane_plugin  # noqa: F401
+
+        return True
+    except ImportError:
+        return False
+
+
+def test_forward_only_records_differences_in_shot_noise_units(tmp_path):
+    rec = run(
+        backend="default.qubit", shots=500, out_dir=tmp_path, forward_only=True, **KW,
+    )
+    fo = rec.forward_only
+    # 52 inputs x 4 qubits of pure sampling error: the RMS sits near 1.
+    assert 0.7 < fo["expval_diff_over_sigma_rms"] < 1.3
+    assert fo["expval_diff_over_sigma_max"] >= fo["expval_diff_over_sigma_rms"]
+    assert rec.noise_model == {}
+
+
+def test_unknown_noise_terms_are_refused(tmp_path):
+    """Readout noise in particular: the plugin would drop it silently."""
+    if not _braket_installed():
+        pytest.skip("amazon-braket-pennylane-plugin not installed")
+    with pytest.raises(ValueError, match="Unknown noise keys"):
+        run(
+            backend="braket.local.qubit", shots=100, out_dir=tmp_path, forward_only=True,
+            noise={"readout_bitflip": 0.03}, **KW,
+        )
+
+
+def test_noise_is_refused_on_a_state_vector_backend(tmp_path):
+    with pytest.raises(ValueError, match="density-matrix"):
+        run(
+            backend="default.qubit", shots=100, out_dir=tmp_path, forward_only=True,
+            noise={"depolarizing_1q": 0.01}, **KW,
+        )
+
+
+@pytest.mark.skipif(not _braket_installed(), reason="amazon-braket-pennylane-plugin not installed")
+def test_injected_noise_shows_up_above_shot_noise(tmp_path):
+    """Local density-matrix simulator: the same forward pass with and without
+    injected noise. Only the noisy one may leave the shot-noise band."""
+    common = dict(
+        backend="braket.local.qubit", shots=500, n_test_subset=8, forward_only=True, **KW
+    )
+    clean = run(out_dir=tmp_path / "clean", **common)
+    noise = {"depolarizing_1q": 0.02, "depolarizing_2q": 0.08}
+    noisy = run(out_dir=tmp_path / "noisy", noise=noise, **common)
+    assert noisy.noise_model == noise
+    assert noisy.device_executions["executions"] == 8
+    assert clean.forward_only["expval_diff_over_sigma_rms"] < 1.6
+    assert noisy.forward_only["expval_diff_over_sigma_rms"] > 3.0

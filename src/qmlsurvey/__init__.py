@@ -43,4 +43,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUME
 #   input). In a forward_only record `quantum` describes what `backend`
 #   returned: final_train_acc and final_loss are null, epochs is 0.
 #   hardware gains max_workers and torch_threads.
-RUNRECORD_SCHEMA_VERSION = 4
+# v4 -> v5: additive only. noise_model (the injected noise probabilities, {}
+#   when none) and, in the forward_only block, expval_diff_over_sigma_rms /
+#   _max: device-minus-analytic <Z> in units of each value's shot-noise sigma.
+RUNRECORD_SCHEMA_VERSION = 5
