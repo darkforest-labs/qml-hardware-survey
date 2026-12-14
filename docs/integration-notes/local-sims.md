@@ -139,6 +139,48 @@ runs on the SDK's local density-matrix simulator (`backend="braket_dm"`);
    inputs, 100 shots, 4 tasks, $0.015). Its values agree with this local
    simulator within sampling error; see `dm1.md`.
 
+## Update — 2026-12-14: the three `braket.local.qubit` cells of the cross-simulator matrix
+
+The matrix below had been 6 of 9 since June: the `braket.local.qubit` cells
+were blocked by PL #4462 until 2026-10-03 and not run after that because of
+their length. They are now recorded in `results/phase1/cross_sim/` (schema
+v5, clean tree). Reference config, seed 0, shots=1000, parameter-shift
+gradients, same stack as the 2026-12-13 update.
+
+They were run as three processes at once, one per task, each on one thread
+(`QMLSURVEY_MAX_WORKERS=1`) at below-normal priority, by calling `run()` with
+the arguments `scripts/run_phase1_matrix.py` uses for this backend. The
+script has since gained `--backends` / `--tasks`, so the same cells are now
+`python scripts/run_phase1_matrix.py --backends braket.local.qubit`.
+
+| task | executions predicted | executed | wall time | per execution | test acc (analytic) | final loss (analytic) |
+|---|---|---|---|---|---|---|
+| parity | 356,572 | 356,572 | 147 min | 24.7 ms | 1.000 (1.000) | 0.0351 (0.0301) |
+| moons | 419,460 | 419,460 | 165 min | 23.6 ms | 0.883 (0.900) | 0.2165 (0.2204) |
+| mnist_pca | 559,280 | 559,280 | 203 min | 21.8 ms | 1.000 (1.000) | 0.0490 (0.0479) |
+
+"Analytic" is the `default.qubit` cell for the same task.
+
+1. **The execution count is exact at full scale.** `catalog.estimate_task_count`
+   matched `qml.Tracker` to the unit on all three: 1,335,312 circuit executions
+   and 1.34 × 10⁹ shots in total. Until now it had been checked on runs of at
+   most 23,820 executions.
+2. **Finite-shot, parameter-shift training lands where analytic backprop
+   does.** All three start from the same initial weights as the analytic cells
+   (same `init_params_sha256`). Parity and mnist_pca reach the same test
+   accuracy. Moons classifies 53 of 60 test inputs correctly against 54, with
+   the same best-epoch accuracy (0.933) and the same final training accuracy
+   (0.929). Final losses differ in the third decimal. One run each.
+3. **It takes hours where the analytic simulators take seconds.** 147 to 203
+   minutes against 1.2 s on `default.qubit`, a factor of about 7,000 to
+   10,000. The cost is the number of executions (one per input and shifted
+   parameter), not the simulator: 22 to 25 ms each here, about 20 ms in a
+   120-execution check run alone on the same machine, 15 ms at shots=200 on
+   2026-10-03.
+4. **This is the local picture of the SV1 number.** The same 356,572
+   executions on SV1 are 356,572 billed tasks, about $1,337 for parity (cost
+   table in the README). Locally they are free and take two and a half hours.
+
 ## Refresh — 2026-10-03
 
 Stack moved to Python 3.13 with `pennylane==0.45.1`,
@@ -229,9 +271,14 @@ All Phase-1 sweeps were re-run on the current installable stack:
 | `lightning.qubit`  | parity     | 1.0000         | 0.030083   | 33.02 |
 | `lightning.qubit`  | moons      | 0.9000         | 0.220416   | 40.46 |
 | `lightning.qubit`  | mnist_pca  | 1.0000         | 0.047948   | 54.67 |
-| `braket.local.qubit` | parity   | —              | —          | —     |
-| `braket.local.qubit` | moons    | —              | —          | —     |
-| `braket.local.qubit` | mnist_pca| —              | —          | —     |
+| `braket.local.qubit` | parity   | 1.0000         | 0.035080   |  8817.36 |
+| `braket.local.qubit` | moons    | 0.8833         | 0.216462   |  9888.71 |
+| `braket.local.qubit` | mnist_pca| 1.0000         | 0.048961   | 12191.09 |
+
+The `default.qubit` and `lightning.qubit` rows are analytic with
+backpropagation (2026-06-19). The `braket.local.qubit` rows are shots=1000
+with parameter-shift gradients (2026-12-14, three runs sharing the machine);
+see the 2026-12-14 update above.
 
 ### Agreement
 

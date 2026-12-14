@@ -5,9 +5,19 @@ every task. Free, local-only, no shots cap on default.qubit / lightning.qubit
 (analytic), 1000 shots on braket.local.qubit (analytic mode unsupported).
 
 Output: one JSON per (backend, task) under `results/phase1/cross_sim/`.
+
+`--backends` / `--tasks` restrict the sweep, e.g. to fill in one backend
+without repeating the others:
+
+    python scripts/run_phase1_matrix.py --backends braket.local.qubit
+
+The braket.local.qubit cells train by parameter-shift at finite shots, one
+circuit execution per input and shifted parameter: 356,572 executions for
+parity, about two hours on one core. The analytic cells take seconds.
 """
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 from qmlsurvey.runner import run
@@ -36,9 +46,17 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "results" / "phase1" / "cross_si
 
 
 def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--backends", nargs="+", choices=[b for b, _ in BACKENDS], default=None)
+    p.add_argument("--tasks", nargs="+", choices=TASKS_TO_RUN, default=None)
+    args = p.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for backend, shots in BACKENDS:
+        if args.backends and backend not in args.backends:
+            continue
         for task in TASKS_TO_RUN:
+            if args.tasks and task not in args.tasks:
+                continue
             if task not in TASKS:
                 print(f"skip {backend}/{task}: task not available")
                 continue
