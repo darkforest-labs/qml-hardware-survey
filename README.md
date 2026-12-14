@@ -140,8 +140,9 @@ is free, and the backend runs only the test-split forward pass with those
 weights: `n_test` circuits (52 for parity; `--n-test-subset` makes it fewer).
 The record keeps the device's per-input ⟨Z⟩ next to the analytic values for
 the same weights, so circuit fidelity can be read separately from training
-under noise. This mode has been run on the local simulators only; no
-forward-only call has been billed yet.
+under noise. This mode has been run on the local simulators and once on SV1
+(2026-12-13: 4 inputs, $0.015 predicted and billed; `sv1.md`). It has not been
+run on a QPU.
 
 Runs use at most 4 CPU threads; set `QMLSURVEY_MAX_WORKERS` to change that.
 Left to their defaults, torch and OpenBLAS take every core of a desktop, and

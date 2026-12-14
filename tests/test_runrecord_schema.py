@@ -1,6 +1,7 @@
 """RunRecord schema round-trip + version-pin test."""
 from __future__ import annotations
 
+import importlib.util
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -42,6 +43,16 @@ def _make_record() -> RunRecord:
 
 def test_schema_version_pinned():
     assert RUNRECORD_SCHEMA_VERSION == 4
+
+
+def test_rollup_accepts_the_current_schema():
+    """A schema bump that the rollup does not know sends new records to its
+    'other' bucket instead of their table (happened on the v4 bump)."""
+    path = Path(__file__).resolve().parents[1] / "scripts" / "rollup.py"
+    spec = importlib.util.spec_from_file_location("rollup", path)
+    rollup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rollup)
+    assert RUNRECORD_SCHEMA_VERSION in rollup.SUPPORTED_SCHEMA
 
 
 def test_record_round_trips_through_json(tmp_path: Path):

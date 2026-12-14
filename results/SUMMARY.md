@@ -63,3 +63,4 @@ Estimated vs executed task counts and estimated vs billed cost, per run. `billed
 | timestamp_utc | backend | task | mode | n_train/n_test | epochs | shots | est_tasks | executed | est_cost_usd | billed_usd | billed_s | q_test_acc | cls_test_acc | avail_at_submit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-10-04T02:04:51+00:00 | sv1 | parity | train | 2/2 | 1 | 100 | 120 | 120 | 0.4500 | 0.4500 | 360.00 | 0.5000 | 0.0000 | True |
+| 2026-12-13T23:42:13+00:00 | sv1 | parity | forward_only | 204/4 | 30 | 100 | 4 | 4 | 0.0150 | 0.0150 | 12.00 | 1.0000 | 0.5000 | True |

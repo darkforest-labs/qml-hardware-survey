@@ -462,6 +462,9 @@ def run(
 ) -> RunRecord:
     if task not in TASKS:
         raise SystemExit(f"Unknown task {task!r}. Available: {sorted(TASKS)}")
+    # Captured now, not when the record is written: a QPU task can sit in a
+    # queue for hours, and the record must name the code that was submitted.
+    git_info = _git_info()
     torch.manual_seed(seed)
 
     Xtr, ytr, Xte, yte, meta = TASKS[task].load(seed=seed)
@@ -637,7 +640,7 @@ def run(
             "platform": platform.platform(),
             "packages": _collect_package_versions(),
         },
-        git=_git_info(),
+        git=git_info,
         hardware=_hardware_info(),
         circuit_fingerprint=fingerprint,
         init_params_sha256={"quantum": qinit_hash, "classical": cinit_hash},

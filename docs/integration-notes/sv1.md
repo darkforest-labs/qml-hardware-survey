@@ -89,7 +89,8 @@ discipline, do **not** raise caps to compensate — fix the estimator.
 
 - 2026-06-20 inference call: **$0.0075**.
 - 2026-10-04 micro-training run: **$0.4500**.
-- Phase-2 cumulative: **$0.4575** of the $1.00 cap.
+- 2026-12-13 forward-only rehearsal: **$0.0150**.
+- Phase-2 cumulative: **$0.4725** of the $1.00 cap.
 
 ## Update 2026-10-03 — training path now reachable, and what it would cost
 
@@ -172,3 +173,78 @@ accuracy; it was 0.5).
 What this does *not* say: anything about accuracy, convergence, or whether
 SV1 training is useful. With the parity reference batch costing ≈ $45/epoch
 at this fan-out, SV1 training is a correctness check, not a workflow.
+
+## Third paid call — 2026-12-13 — forward-only rehearsal
+
+Record: `results/phase2/sv1_forward/2026-12-13T23-42-13+00-00_sv1_parity.json`
+(schema v4, `run_mode=forward_only`, `experiment_group=phase2-sv1-forward`).
+Reproduce with:
+
+```powershell
+$env:QMLSURVEY_S3_BUCKET = "amazon-braket-qmlsurvey-<account-id>"
+python -m qmlsurvey.runner --backend sv1 --task parity --shots 100 `
+    --forward-only --n-test-subset 4 --max-cost-usd 0.02 `
+    --experiment-group phase2-sv1-forward --out-dir results/phase2/sv1_forward
+```
+
+Stack: `pennylane==0.45.1`, `amazon-braket-pennylane-plugin==1.35.2`,
+`amazon-braket-sdk==1.127.3.post0`, Python 3.13, the same as the second call
+(plugin 1.36 exists and was not used; see `local-sims.md`). Device snapshot at
+submit: SV1 `ONLINE`, `is_available=True`, queue 0/0. `doctor` passed with the
+S3 probe, and the identical command on `braket.local.qubit` executed 4 tasks
+beforehand.
+
+What ran: the weights were trained for 30 epochs on analytic `default.qubit`
+(parity reference config, seed 0; final loss 0.0301, test accuracy 1.000),
+then the **first 4 test inputs** were evaluated on SV1 at shots=100. No
+gradient was computed on the device. Purpose: exercise `--forward-only`
+through `braket.aws.qubit` and reconcile tasks and cost before the first QPU
+call, not accuracy.
+
+### Predicted vs executed vs billed
+
+| quantity | predicted | observed |
+|---|---|---|
+| device tasks | 4 (one per test input) | **4** (`qml.Tracker`), 4 `COMPLETED` (Braket Tracker) |
+| shots | 400 | 400 |
+| actual execution duration | — | **0.011 s** total |
+| billed execution duration | 12 s (4 × 3 s minimum) | **12.0 s** |
+| cost | $0.0150 | **$0.0150** (Braket Tracker), ratio 1.00 |
+| wall time, submit → last result | — | 12.9 s (≈ 3.2 s / task, sequential) |
+
+### Device vs analytic
+
+The record holds 16 ⟨Z⟩ values (4 inputs × 4 qubits) from SV1 next to the
+analytic `default.qubit` values for the same weights.
+
+| quantity | observed |
+|---|---|
+| largest absolute difference | 0.228 |
+| mean absolute difference | 0.048 |
+| difference ÷ that value's shot-noise σ, RMS over the 16 | 0.99 |
+| difference ÷ that value's shot-noise σ, largest | 2.42 |
+| test accuracy, SV1 / analytic | 1.000 / 1.000 |
+| predictions that agree | 4 of 4 |
+
+σ here is `sqrt((1 − ⟨Z⟩²) / 100)` computed from the analytic value. An RMS of
+1.0 is what shot noise alone gives.
+
+### Findings
+
+1. **The forward-only task model is exact on the cloud.** One task per test
+   input: 4 predicted, 4 submitted, 4 completed, 4 billed. The estimate matched
+   the Braket Tracker to the cent for the third call running.
+2. **SV1 at 100 shots is the analytic simulator plus shot noise, and the
+   comparison shows it.** Normalised differences have RMS 0.99. That is the
+   expected null result on a noiseless simulator, and it is the baseline a QPU
+   forward pass will be read against: a device whose RMS sits well above 1 is
+   showing something other than sampling error.
+3. **Billing is still the 3 s floor.** 0.011 s of compute was billed as 12 s.
+4. **Wall time is still submit/poll bound**, 3.2 s per task. All 52 parity test
+   inputs would take about 2.8 minutes and cost $0.195.
+5. **Nothing here speaks to program sets.** SV1 does not advertise them, and
+   the 4 circuits went out as 4 tasks. How a QPU bills the same 4 circuits is
+   still the open question for Phase 3.
+
+What this does *not* say: anything about accuracy (4 inputs), or about how a
+noisy device will compare.
