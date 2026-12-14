@@ -1,0 +1,415 @@
+{
+ "kind": "braket_task_details",
+ "details_version": 1,
+ "run_record": "2026-12-14T07-27-47+00-00_rigetti_cepheus_parity.json",
+ "backend": "rigetti_cepheus",
+ "device_arn": "arn:aws:braket:us-west-1::device/qpu/rigetti/Cepheus-1-108Q",
+ "fetched_utc": "2026-12-14T07:36:13+00:00",
+ "task": {
+  "status": "COMPLETED",
+  "action_type": "braket.ir.openqasm.program_set",
+  "program_count": 4,
+  "executable_count": 4,
+  "shots_requested": 400,
+  "shots_successful": 400,
+  "created_utc": "2026-12-14T01:56:27+00:00",
+  "ended_utc": "2026-12-14T07:27:42+00:00",
+  "created_to_ended_s": 19875.1
+ },
+ "executables": [
+  {
+   "index": 0,
+   "shots": 100,
+   "measured_qubits": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "inputs": {
+    "p_0": 0.12952467799186707,
+    "p_1": 0.48801547288894653,
+    "p_2": -0.1030377596616745,
+    "p_3": 0.08426893502473831,
+    "p_4": 0.8993800282478333,
+    "p_5": 0.07665032893419266,
+    "p_6": 0.9664186835289001,
+    "p_7": 0.9278025031089783,
+    "p_8": 0.004101768136024475,
+    "p_9": 0.6334829330444336,
+    "p_10": -0.29996195435523987,
+    "p_11": 0.09758679568767548,
+    "p_12": -0.2843093276023865,
+    "p_13": -0.5911142826080322,
+    "p_14": -0.2350657731294632,
+    "p_15": -1.1271803379058838,
+    "p_16": -0.061082303524017334,
+    "p_17": 0.23029805719852448,
+    "p_18": 0.1026056632399559,
+    "p_19": -0.15751229226589203,
+    "p_20": 0.1212882250547409,
+    "p_21": -0.04749950021505356,
+    "p_22": 0.6785831451416016,
+    "p_23": -0.18658791482448578,
+    "p_24": -0.04171415790915489,
+    "p_25": 0.9246736764907837,
+    "p_26": 0.017012443393468857,
+    "p_27": 0.34995898604393005
+   },
+   "counts": {
+    "0000": 63,
+    "0001": 2,
+    "0010": 2,
+    "0011": 3,
+    "0100": 2,
+    "0101": 2,
+    "0110": 1,
+    "0111": 2,
+    "1000": 2,
+    "1001": 4,
+    "1010": 9,
+    "1011": 1,
+    "1101": 2,
+    "1110": 2,
+    "1111": 3
+   }
+  },
+  {
+   "index": 1,
+   "shots": 100,
+   "measured_qubits": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "inputs": {
+    "p_0": -2.686460494995117,
+    "p_1": -0.40437740087509155,
+    "p_2": -0.5868008732795715,
+    "p_3": 1.3115711212158203,
+    "p_4": 0.8993800282478333,
+    "p_5": 0.07665032893419266,
+    "p_6": 0.9664186835289001,
+    "p_7": 0.9278025031089783,
+    "p_8": 0.004101768136024475,
+    "p_9": 0.6334829330444336,
+    "p_10": -0.29996195435523987,
+    "p_11": 0.09758679568767548,
+    "p_12": -0.2843093276023865,
+    "p_13": -0.5911142826080322,
+    "p_14": -0.2350657731294632,
+    "p_15": -1.1271803379058838,
+    "p_16": -0.061082303524017334,
+    "p_17": 0.23029805719852448,
+    "p_18": 0.1026056632399559,
+    "p_19": -0.15751229226589203,
+    "p_20": 0.1212882250547409,
+    "p_21": -0.04749950021505356,
+    "p_22": 0.6785831451416016,
+    "p_23": -0.18658791482448578,
+    "p_24": -0.04171415790915489,
+    "p_25": 0.9246736764907837,
+    "p_26": 0.017012443393468857,
+    "p_27": 0.34995898604393005
+   },
+   "counts": {
+    "0000": 2,
+    "0001": 2,
+    "0010": 4,
+    "0011": 20,
+    "0100": 2,
+    "0101": 1,
+    "0110": 12,
+    "0111": 5,
+    "1000": 8,
+    "1001": 2,
+    "1010": 5,
+    "1011": 3,
+    "1100": 3,
+    "1101": 15,
+    "1110": 2,
+    "1111": 14
+   }
+  },
+  {
+   "index": 2,
+   "shots": 100,
+   "measured_qubits": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "inputs": {
+    "p_0": 2.652334690093994,
+    "p_1": 0.1378975659608841,
+    "p_2": 0.2951399087905884,
+    "p_3": -1.0457954406738281,
+    "p_4": 0.8993800282478333,
+    "p_5": 0.07665032893419266,
+    "p_6": 0.9664186835289001,
+    "p_7": 0.9278025031089783,
+    "p_8": 0.004101768136024475,
+    "p_9": 0.6334829330444336,
+    "p_10": -0.29996195435523987,
+    "p_11": 0.09758679568767548,
+    "p_12": -0.2843093276023865,
+    "p_13": -0.5911142826080322,
+    "p_14": -0.2350657731294632,
+    "p_15": -1.1271803379058838,
+    "p_16": -0.061082303524017334,
+    "p_17": 0.23029805719852448,
+    "p_18": 0.1026056632399559,
+    "p_19": -0.15751229226589203,
+    "p_20": 0.1212882250547409,
+    "p_21": -0.04749950021505356,
+    "p_22": 0.6785831451416016,
+    "p_23": -0.18658791482448578,
+    "p_24": -0.04171415790915489,
+    "p_25": 0.9246736764907837,
+    "p_26": 0.017012443393468857,
+    "p_27": 0.34995898604393005
+   },
+   "counts": {
+    "0000": 4,
+    "0010": 4,
+    "0011": 21,
+    "0100": 4,
+    "0101": 2,
+    "0110": 2,
+    "0111": 4,
+    "1000": 4,
+    "1010": 5,
+    "1011": 4,
+    "1100": 1,
+    "1101": 18,
+    "1110": 6,
+    "1111": 21
+   }
+  },
+  {
+   "index": 3,
+   "shots": 100,
+   "measured_qubits": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "inputs": {
+    "p_0": -2.686460494995117,
+    "p_1": -0.40437740087509155,
+    "p_2": -0.5868008732795715,
+    "p_3": 1.3115711212158203,
+    "p_4": 0.8993800282478333,
+    "p_5": 0.07665032893419266,
+    "p_6": 0.9664186835289001,
+    "p_7": 0.9278025031089783,
+    "p_8": 0.004101768136024475,
+    "p_9": 0.6334829330444336,
+    "p_10": -0.29996195435523987,
+    "p_11": 0.09758679568767548,
+    "p_12": -0.2843093276023865,
+    "p_13": -0.5911142826080322,
+    "p_14": -0.2350657731294632,
+    "p_15": -1.1271803379058838,
+    "p_16": -0.061082303524017334,
+    "p_17": 0.23029805719852448,
+    "p_18": 0.1026056632399559,
+    "p_19": -0.15751229226589203,
+    "p_20": 0.1212882250547409,
+    "p_21": -0.04749950021505356,
+    "p_22": 0.6785831451416016,
+    "p_23": -0.18658791482448578,
+    "p_24": -0.04171415790915489,
+    "p_25": 0.9246736764907837,
+    "p_26": 0.017012443393468857,
+    "p_27": 0.34995898604393005
+   },
+   "counts": {
+    "0000": 10,
+    "0001": 1,
+    "0010": 2,
+    "0011": 17,
+    "0100": 1,
+    "0101": 4,
+    "0110": 8,
+    "0111": 3,
+    "1000": 4,
+    "1001": 3,
+    "1010": 5,
+    "1011": 6,
+    "1100": 1,
+    "1101": 21,
+    "1110": 2,
+    "1111": 12
+   }
+  }
+ ],
+ "submitted_program_openqasm": "OPENQASM 3.0;\ninput float p_20;\ninput float p_0;\ninput float p_17;\ninput float p_23;\ninput float p_3;\ninput float p_9;\ninput float p_12;\ninput float p_27;\ninput float p_7;\ninput float p_15;\ninput float p_18;\ninput float p_14;\ninput float p_22;\ninput float p_2;\ninput float p_11;\ninput float p_16;\ninput float p_25;\ninput float p_5;\ninput float p_10;\ninput float p_8;\ninput float p_24;\ninput float p_4;\ninput float p_13;\ninput float p_21;\ninput float p_1;\ninput float p_26;\ninput float p_19;\ninput float p_6;\nbit[4] b;\nqubit[4] q;\nry(p_0) q[0];\nry(p_1) q[1];\nry(p_2) q[2];\nry(p_3) q[3];\nrz(p_4) q[0];\nry(p_5) q[0];\nrz(p_6) q[0];\nrz(p_7) q[1];\nry(p_8) q[1];\nrz(p_9) q[1];\nrz(p_10) q[2];\nry(p_11) q[2];\nrz(p_12) q[2];\nrz(p_13) q[3];\nry(p_14) q[3];\nrz(p_15) q[3];\ncnot q[0], q[1];\ncnot q[1], q[2];\ncnot q[2], q[3];\ncnot q[3], q[0];\nrz(p_16) q[0];\nry(p_17) q[0];\nrz(p_18) q[0];\nrz(p_19) q[1];\nry(p_20) q[1];\nrz(p_21) q[1];\nrz(p_22) q[2];\nry(p_23) q[2];\nrz(p_24) q[2];\nrz(p_25) q[3];\nry(p_26) q[3];\nrz(p_27) q[3];\ncnot q[0], q[1];\ncnot q[1], q[2];\ncnot q[2], q[3];\ncnot q[3], q[0];\nb[0] = measure q[0];\nb[1] = measure q[1];\nb[2] = measure q[2];\nb[3] = measure q[3];",
+ "compiled_program_openqasm": "OPENQASM 3.0;\ninput float p_20;\ninput float p_0;\ninput float p_17;\ninput float p_23;\ninput float p_3;\ninput float p_9;\ninput float p_12;\ninput float p_27;\ninput float p_7;\ninput float p_15;\ninput float p_18;\ninput float p_14;\ninput float p_22;\ninput float p_2;\ninput float p_11;\ninput float p_16;\ninput float p_25;\ninput float p_5;\ninput float p_10;\ninput float p_8;\ninput float p_24;\ninput float p_4;\ninput float p_13;\ninput float p_21;\ninput float p_1;\ninput float p_26;\ninput float p_19;\ninput float p_6;\nbit[4] c;\n#pragma braket verbatim\nbox {\nrx(0.5*pi) $90;\nrx(0.5*pi) $91;\nrx(0.5*pi) $99;\nrx(0.5*pi) $100;\nrz(pi*(p_2/pi - 1)) $90;\nrz(pi*(p_3/pi - 1)) $91;\nrz(pi*(p_1/pi - 1)) $99;\nrz(pi*(p_0/pi - 1)) $100;\nrx(0.5*pi) $90;\nrx(0.5*pi) $91;\nrx(0.5*pi) $99;\nrx(0.5*pi) $100;\nrz(1.0*pi) $90;\nrz(1.0*pi) $91;\nrz(1.0*pi) $99;\nrz(1.0*pi) $100;\nrz(pi*(p_10/pi + 1/2)) $90;\nrz(pi*(p_13/pi + 1/2)) $91;\nrz(pi*(p_7/pi + 1/2)) $99;\nrz(pi*(p_4/pi + 1/2)) $100;\nrz(3.5*pi) $90;\nrz(3.5*pi) $91;\nrz(3.5*pi) $99;\nrz(3.5*pi) $100;\nrx(0.5*pi) $90;\nrx(0.5*pi) $91;\nrx(0.5*pi) $99;\nrx(0.5*pi) $100;\nrz(pi*(p_11/pi - 1)) $90;\nrz(pi*(p_14/pi - 1)) $91;\nrz(pi*(p_8/pi - 1)) $99;\nrz(pi*(p_5/pi - 1)) $100;\nrx(0.5*pi) $90;\nrx(0.5*pi) $91;\nrx(0.5*pi) $99;\nrx(0.5*pi) $100;\nrz(1.0*pi) $90;\nrz(1.0*pi) $91;\nrz(1.0*pi) $99;\nrz(1.0*pi) $100;\nrz(pi*(p_12/pi + 1/2)) $90;\nrz(pi*(p_15/pi + 1/2)) $91;\nrz(pi*(p_9/pi + 1/2)) $99;\nrz(pi*(p_6/pi + 1/2)) $100;\nrz(3.5*pi) $90;\nrz(3.5*pi) $91;\nrz(3.5*pi) $99;\nrz(3.5*pi) $100;\nrz(1.0*pi) $90;\nrz(1.0*pi) $91;\nrz(1.0*pi) $99;\nrx(0.5*pi) $90;\nrx(0.5*pi) $91;\nrx(0.5*pi) $99;\nrz(0.5*pi) $90;\nrz(0.5*pi) $91;\nrz(0.5*pi) $99;\nrx(-0.5*pi) $90;\nrx(-0.5*pi) $91;\nrx(-0.5*pi) $99;\ncz $100,$99;\nrz(1.0*pi) $99;\nrz(1.0*pi) $100;\nrx(0.5*pi) $99;\nrx(0.5*pi) $100;\nrz(0.5*pi) $99;\nrz(0.5*pi) $100;\nrx(-0.5*pi) $99;\nrx(-0.5*pi) $100;\nrz(p_19) $99;\ncz $99,$90;\nrz(1.0*pi) $90;\nrx(0.5*pi) $99;\nrx(0.5*pi) $90;\nrz(pi*(p_20/pi - 1)) $99;\nrz(0.5*pi) $90;\nrx(0.5*pi) $99;\nrx(-0.5*pi) $90;\nrz(pi*(p_21/pi + 1.0)) $99;\nrz(p_22) $90;\nrz(1.0*pi) $99;\ncz $90,$91;\nrx(0.5*pi) $99;\nrx(0.5*pi) $90;\nrz(1.0*pi) $91;\nrz(0.5*pi) $99;\nrz(pi*(p_23/pi - 1)) $90;\nrx(0.5*pi) $91;\nrx(-0.5*pi) $99;\nrx(0.5*pi) $90;\nrz(0.5*pi) $91;\nrz(pi*(p_24/pi + 1.0)) $90;\nrx(-0.5*pi) $91;\nrz(1.0*pi) $90;\nrz(p_25) $91;\nrx(0.5*pi) $90;\ncz $91,$100;\nrz(0.5*pi) $90;\nrx(0.5*pi) $91;\nrz(1.0*pi) $100;\nrx(-0.5*pi) $90;\nrz(pi*(p_26/pi - 1)) $91;\nrx(0.5*pi) $100;\nrx(0.5*pi) $91;\nrz(0.5*pi) $100;\nrz(pi*(p_27/pi + 1.0)) $91;\nrx(-0.5*pi) $100;\nrz(1.0*pi) $91;\nrz(p_16) $100;\nrx(0.5*pi) $91;\nrx(0.5*pi) $100;\nrz(0.5*pi) $91;\nrz(pi*(p_17/pi - 1)) $100;\nrx(-0.5*pi) $91;\nrx(0.5*pi) $100;\nrz(pi*(p_18/pi + 1.0)) $100;\ncz $100,$99;\nrz(1.0*pi) $99;\nrz(1.0*pi) $100;\nrx(0.5*pi) $99;\nrx(0.5*pi) $100;\nrz(0.5*pi) $99;\nrz(0.5*pi) $100;\nrx(-0.5*pi) $99;\nrx(-0.5*pi) $100;\ncz $99,$90;\nrz(1.0*pi) $90;\nrx(0.5*pi) $90;\nrz(0.5*pi) $90;\nrx(-0.5*pi) $90;\ncz $90,$91;\nrz(1.0*pi) $91;\nrx(0.5*pi) $91;\nrz(0.5*pi) $91;\nrx(-0.5*pi) $91;\ncz $91,$100;\nrz(1.0*pi) $100;\nrx(0.5*pi) $100;\nrz(0.5*pi) $100;\nrx(-0.5*pi) $100;\n}\nc[1] = measure $99;\nc[2] = measure $90;\nc[3] = measure $91;\nc[0] = measure $100;",
+ "compiled_program_same_for_all_executables": true,
+ "physical_qubit_of_wire": {
+  "0": 100,
+  "1": 99,
+  "2": 90,
+  "3": 91
+ },
+ "native_gate_counts": {
+  "rx": 56,
+  "rz": 76,
+  "cz": 8
+ },
+ "two_qubit_gates_per_pair": {
+  "90-91": 2,
+  "90-99": 2,
+  "91-100": 2,
+  "99-100": 2
+ },
+ "calibration": {
+  "fetched_utc": "2026-12-14T07:36:14+00:00",
+  "properties_updated_utc": "2026-12-14 07:32:02+00:00",
+  "qubits": {
+   "90": {
+    "T1_s": 4.615651820016886e-05,
+    "T2_s": 1.9876139863761463e-05,
+    "randomized_benchmarking": 0.9995818743641672,
+    "simultaneous_randomized_benchmarking": 0.998679435737996,
+    "readout": 0.996
+   },
+   "91": {
+    "T1_s": 3.0654756503212255e-05,
+    "T2_s": 1.127336932293943e-05,
+    "randomized_benchmarking": 0.998551896907509,
+    "simultaneous_randomized_benchmarking": 0.99631003533796,
+    "readout": 0.976
+   },
+   "99": {
+    "T1_s": 3.05647089420269e-05,
+    "T2_s": 2.974037756375836e-05,
+    "randomized_benchmarking": 0.999352117484794,
+    "simultaneous_randomized_benchmarking": 0.9985346579089353,
+    "readout": 0.987
+   },
+   "100": {
+    "T1_s": 1.977911648687325e-05,
+    "T2_s": 1.4888762060794036e-05,
+    "randomized_benchmarking": 0.9985414300071862,
+    "simultaneous_randomized_benchmarking": 0.9969754717792412,
+    "readout": 0.984
+   }
+  },
+  "pairs": {
+   "90-91": {
+    "CZ": 0.9898826191030828
+   },
+   "90-99": {
+    "CZ": 0.9902064152281382
+   },
+   "91-100": {
+    "CZ": 0.9882256273572816
+   },
+   "99-100": {
+    "CZ": 0.9948018577086384
+   }
+  },
+  "device_medians": {
+   "simultaneous_randomized_benchmarking": 0.9966319710348814,
+   "readout": 0.968,
+   "CZ": 0.9856963355481352
+  }
+ },
+ "queue_observations": [
+  {
+   "utc": "2026-12-14T00:10:00Z",
+   "task_state": "",
+   "queue_position": "",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "80",
+   "queue_priority": "",
+   "source": "manual, before submission"
+  },
+  {
+   "utc": "2026-12-14T01:42:00Z",
+   "task_state": "",
+   "queue_position": "",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "88",
+   "queue_priority": "",
+   "source": "doctor.py, before submission"
+  },
+  {
+   "utc": "2026-12-14T01:55:53Z",
+   "task_state": "",
+   "queue_position": "",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "90",
+   "queue_priority": "0",
+   "source": "RunRecord device_snapshot"
+  },
+  {
+   "utc": "2026-12-14T02:08:00Z",
+   "task_state": "QUEUED",
+   "queue_position": "91",
+   "device_status": "PAUSED",
+   "device_available": "False",
+   "queue_normal": "91",
+   "queue_priority": "0",
+   "source": "manual"
+  },
+  {
+   "utc": "2026-12-14T05:19:00Z",
+   "task_state": "QUEUED",
+   "queue_position": "91",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "99",
+   "queue_priority": "0",
+   "source": "manual"
+  },
+  {
+   "utc": "2026-12-14T07:04:48Z",
+   "task_state": "QUEUED",
+   "queue_position": "91",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "114",
+   "queue_priority": "1",
+   "source": "sampler, every 10 min"
+  },
+  {
+   "utc": "2026-12-14T07:14:49Z",
+   "task_state": "QUEUED",
+   "queue_position": "91",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "114",
+   "queue_priority": "1",
+   "source": "sampler, every 10 min"
+  },
+  {
+   "utc": "2026-12-14T07:24:50Z",
+   "task_state": "QUEUED",
+   "queue_position": "91",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "114",
+   "queue_priority": "1",
+   "source": "sampler, every 10 min"
+  },
+  {
+   "utc": "2026-12-14T07:34:51Z",
+   "task_state": "COMPLETED",
+   "queue_position": "None",
+   "device_status": "ONLINE",
+   "device_available": "True",
+   "queue_normal": "0",
+   "queue_priority": "0",
+   "source": "sampler, every 10 min"
+  }
+ ]
+}

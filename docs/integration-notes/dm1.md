@@ -108,7 +108,8 @@ noisy expectation values to about ±0.003.
 
 What this does *not* say: anything about accuracy (4 inputs), or how close
 this noise model is to a real device. The Cepheus forward pass on the same 4
-inputs is the comparison.
+inputs is the comparison: it came back at 5.50 shot-noise σ RMS from the
+noiseless values, against 3.57 here (`rigetti_cepheus.md`).
 
 ## Spend
 

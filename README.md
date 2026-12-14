@@ -87,11 +87,12 @@ status, in-window flag and queue depth live.
 > barely changes because its per-shot price dominates either way. None of the
 > program-set figures has been billed yet; `catalog.estimate_cost_usd` still
 > returns the upper bound, so the cost cap errs on the safe side. The first
-> QPU call (ROADMAP Phase 3) settles how many tasks are submitted. An offline
-> rehearsal on 2026-12-14 already shows the plugin packing 4 circuits into one
-> program set, sent as a single task. What AWS charges for that task is
-> settled only by the bill: the SDK's cost tracker prices a QPU task as one
-> fee plus shots by construction, so its figure is not independent evidence.
+> QPU call (2026-12-14, Cepheus, 4 circuits × 100 shots) settled how a batch
+> is submitted: as **one** program-set task of 4 executables. What AWS charges
+> for that task is settled only by the bill, which has not been read yet: the
+> SDK's cost tracker reports $0.47, but it prices a QPU task as one fee plus
+> shots by construction, so its figure is not independent evidence. See
+> `docs/integration-notes/rigetti_cepheus.md`.
 
 End-to-end training on hardware at this batch size is not something this
 project will buy under either cost model; see `ROADMAP.md` Phase 4 for the

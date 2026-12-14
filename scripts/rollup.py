@@ -243,6 +243,9 @@ def main() -> None:
             "cells" not in d
         ):
             continue
+        # Raw task data stored next to a RunRecord (scripts/fetch_task_details.py).
+        if d.get("kind") == "braket_task_details":
+            continue
         sv = d.get("schema_version")
         if sv not in SUPPORTED_SCHEMA:
             other.append((p, d))
@@ -302,6 +305,10 @@ def main() -> None:
             "## Paid Braket runs (Phase 2 onward)",
             "",
             "Estimated vs executed task counts and estimated vs billed cost, per run. "
+            "`billed_usd` is the Braket SDK tracker's figure. For the on-demand "
+            "simulators it is built from the billed duration AWS reports. For a QPU "
+            "it is one task fee plus shots per task, computed by the SDK and not "
+            "read from the AWS bill. "
             "`billed_s` is AWS's billed execution duration (3 s minimum per task on "
             "the on-demand simulators). `avail_at_submit` is the device's "
             "`is_available` flag when the run started. `mode` is `train`, or "

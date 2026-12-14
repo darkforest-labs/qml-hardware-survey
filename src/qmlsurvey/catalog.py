@@ -195,7 +195,11 @@ def estimate_cost_usd(
     100 circuits per task, one task fee) and the PennyLane plugin >= 1.35 uses
     them automatically, so the real task fee may be up to 100x lower. The
     per-shot term is unaffected. Over-estimating keeps the cost cap safe; do not
-    lower this until a QPU call has been billed (see ROADMAP Phase 3).
+    lower this until a QPU call has been billed (see ROADMAP Phase 3). The
+    first QPU call (Cepheus, 2026-12-14) did go out as one program-set task
+    for 4 circuits, and the SDK's tracker priced it at one fee, but the AWS
+    bill had not been read when this was written
+    (``docs/integration-notes/rigetti_cepheus.md``).
 
     Callers issuing multi-task runs (any batch > 1, any gradient, any epoch
     count) MUST pass the real ``n_tasks``; the default of 1 only covers a single
