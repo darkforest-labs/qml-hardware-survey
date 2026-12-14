@@ -33,7 +33,7 @@ python -m qmlsurvey.runner --backend rigetti_cepheus --task parity --shots 100 `
 
 # afterwards, read-only: save the raw task data, then analyse it offline
 python scripts/fetch_task_details.py --backend rigetti_cepheus --record <record.json>
-python scripts/analyse_task_details.py <record>.task_details.json
+python scripts/analyse_task_details.py <record>.task_details.json --scan-coherent-errors
 ```
 
 Before submitting: `doctor` passed with the S3 probe and showed the device
@@ -166,6 +166,21 @@ Share of the 100 shots on three outcomes (bit *j* is wire *j*):
 | 3 | 0011 | 0.252 | 0.213 | 0.17 |
 | 3 | 1111 | 0.000 | 0.008 | 0.12 |
 
+The extra weight on 1111 is conditional. Counting shots by what wires 0, 1
+and 3 read:
+
+| input | wires 0, 1, 3 read | shots | of those, wire 2 read 1 | calibration model |
+|---|---|---|---|---|
+| 1 | 1, 1, 1 | 29 | 14 (48 %) | 2 % |
+| 2 | 1, 1, 1 | 39 | 21 (54 %) | 2 % |
+| 3 | 1, 1, 1 | 33 | 12 (36 %) | 2 % |
+| 1 | 0, 0, 1 | 22 | 20 (91 %) | 97 % |
+| 2 | 0, 0, 1 | 21 | 21 (100 %) | 98 % |
+| 3 | 0, 0, 1 | 18 | 17 (94 %) | 97 % |
+
+Wire 2 reads 1 where it should read 0 when wires 0 and 1 read 1, and reads
+correctly when they read 0.
+
 ### Findings
 
 1. **A batch goes out as one task.** 4 circuits were submitted as a single
@@ -194,9 +209,17 @@ Share of the 100 shots on three outcomes (bit *j* is wire *j*):
    model's 45. That flips the sign of ⟨Z⟩ on wire 2 (physical qubit 90, the
    best of the four on paper). Inputs 1 and 3 are the same circuit and agree with each
    other within sampling error, so the pattern repeated inside the task.
-6. **The cause was not looked for.** Independent depolarizing and readout
-   errors at the published rates do not produce it. Crosstalk, leakage, a
-   coherent two-qubit error and state-dependent readout were not tested.
+6. **The cause is not identified.** Three things were checked offline
+   (`analyse_task_details.py --scan-coherent-errors`). No relabelling of the
+   wires fits the counts better than the stated one. The error depends on the
+   other wires (table above), which an independent bit flip or readout error
+   on wire 2 would not. And adding one coherent error to the calibration
+   model, a conditional-phase error on any one `cz` pair or a phase error on
+   any one wire, with its size fitted to the counts, still leaves a total
+   variation distance of 0.23 to 0.44 on inputs 1 to 3, where sampling alone
+   would leave about 0.12. Crosstalk, leakage, state-dependent readout and
+   errors on more than one gate were not tested, and 400 shots would not
+   separate them.
 7. **`queue_wait_s` and `device_runtime_s` in the record are 0.0 because they
    are not populated**, not because there was no wait. The record's
    `wall_time_s` (19,882 s) is almost entirely queue. Timing is in the task

@@ -20,11 +20,17 @@ every `cz` with F the pair's CZ fidelity, a bit flip `1 - F` before readout
 with F the qubit's readout fidelity, and nothing on `rz`. RB fidelity is
 quoted per Clifford, about two pulses, so charging it per pulse overstates
 one-qubit error. There is no crosstalk, leakage or idle decoherence.
+
+`--scan-coherent-errors` adds one coherent error at a time to that model and
+fits its size to the counts: a conditional-phase error on one `cz` pair, or a
+phase error on one wire after each `cz` that touches it. It answers "would a
+single miscalibrated gate explain the difference", nothing more.
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import itertools
 import json
 import math
 import operator
@@ -101,8 +107,19 @@ def calibration_noise(details: dict[str, Any]) -> dict[str, Any]:
     return {"depolarizing_per_rx": one, "two_qubit_depolarizing_per_cz": two, "readout_bitflip": readout}
 
 
-def compiled_circuit(details: dict[str, Any], index: int, noise: dict[str, Any] | None = None):
-    """The compiled native program on wires 0..n-1, optionally with noise."""
+def compiled_circuit(
+    details: dict[str, Any],
+    index: int,
+    noise: dict[str, Any] | None = None,
+    cz_phase_error: tuple[int, int, float] | None = None,
+    local_phase_error: tuple[int, float] | None = None,
+):
+    """The compiled native program on wires 0..n-1, optionally with noise.
+
+    `cz_phase_error=(a, b, delta)` turns every `cz` on wires a, b into a
+    controlled phase of `pi + delta`. `local_phase_error=(w, eps)` adds
+    `rz(eps)` on wire w after every `cz` that touches it.
+    """
     from braket.circuits import Circuit
 
     inputs = details["executables"][index]["inputs"]
@@ -120,11 +137,16 @@ def compiled_circuit(details: dict[str, Any], index: int, noise: dict[str, Any] 
         m = re.fullmatch(r"cz \$(\d+),\s*\$(\d+)", line)
         if m:
             a, b = wire_of[int(m.group(1))], wire_of[int(m.group(2))]
-            circuit.cz(a, b)
+            if cz_phase_error and {a, b} == set(cz_phase_error[:2]):
+                circuit.cphaseshift(a, b, math.pi + cz_phase_error[2])
+            else:
+                circuit.cz(a, b)
             if noise:
                 circuit.two_qubit_depolarizing(
                     a, b, noise["two_qubit_depolarizing_per_cz"][frozenset((a, b))]
                 )
+            if local_phase_error and local_phase_error[0] in (a, b):
+                circuit.rz(local_phase_error[0], local_phase_error[1])
             continue
         m = re.fullmatch(r"c\[(\d+)\] = measure \$(\d+)", line)
         if m:
@@ -187,6 +209,69 @@ def analyse(details: dict[str, Any]) -> dict[str, Any]:
     return {"noise": noise, "executables": rows}
 
 
+def best_wire_relabelling(result: dict[str, Any]) -> list[tuple[float, tuple[int, ...]]]:
+    """Mean total variation distance, device vs model, for every relabelling of the wires.
+
+    If the identity is not the best, suspect the wire order before the device.
+    """
+    n = int(round(math.log2(len(result["executables"][0]["p_model"]))))
+    labels = [format(k, f"0{n}b") for k in range(2**n)]
+    scores = []
+    for perm in itertools.permutations(range(n)):
+        index = [int("".join(lab[perm[j]] for j in range(n)), 2) for lab in labels]
+        tvs = []
+        for r in result["executables"]:
+            relabelled = np.zeros(2**n)
+            np.add.at(relabelled, index, r["p_model"])
+            tvs.append(0.5 * np.abs(relabelled - r["p_device"]).sum())
+        scores.append((float(np.mean(tvs)), perm))
+    return sorted(scores)
+
+
+def scan_coherent_errors(details: dict[str, Any], steps: int = 49) -> dict[str, Any]:
+    """Fit one coherent error at a time, on top of the calibration model, to the counts."""
+    noise = calibration_noise(details)
+    n = n_wires(details)
+    counts = [
+        np.array([ex["counts"].get(format(k, f"0{n}b"), 0) for k in range(2**n)], dtype=float)
+        for ex in details["executables"]
+    ]
+
+    def fit(**error: Any) -> tuple[float, list[float], list[np.ndarray]]:
+        loglik, tvs, probs = 0.0, [], []
+        for i, c in enumerate(counts):
+            p = probabilities(compiled_circuit(details, i, noise, **error), density_matrix=True)
+            p = np.clip(p, 1e-9, None)
+            loglik += float((c * np.log(p)).sum())
+            tvs.append(0.5 * float(np.abs(p - c / c.sum()).sum()))
+            probs.append(p / p.sum())
+        return loglik, tvs, probs
+
+    base_loglik, base_tvs, base_probs = fit()
+    grid = np.linspace(-math.pi, math.pi, steps)
+    wire_of = {int(q): int(w) for w, q in details["physical_qubit_of_wire"].items()}
+    cz_pairs = [tuple(sorted(wire_of[int(x)] for x in k.split("-"))) for k in details["two_qubit_gates_per_pair"]]
+    rows = []
+    for pair in sorted(cz_pairs):
+        best = max(grid, key=lambda g: fit(cz_phase_error=(*pair, float(g)))[0])
+        loglik, tvs, _ = fit(cz_phase_error=(*pair, float(best)))
+        rows.append({"error": f"conditional phase on cz wires {pair}", "degrees": math.degrees(best),
+                     "loglik_gain": loglik - base_loglik, "tv": tvs})
+    for w in range(n):
+        best = max(grid, key=lambda g: fit(local_phase_error=(w, float(g)))[0])
+        loglik, tvs, _ = fit(local_phase_error=(w, float(best)))
+        rows.append({"error": f"phase on wire {w} after each of its cz", "degrees": math.degrees(best),
+                     "loglik_gain": loglik - base_loglik, "tv": tvs})
+    # What sampling alone leaves between a sample and its own distribution.
+    rng = np.random.default_rng(0)
+    shots = [int(c.sum()) for c in counts]
+    floor = np.mean(
+        [[0.5 * np.abs(rng.multinomial(s, p) / s - p).sum() for s, p in zip(shots, base_probs)] for _ in range(400)],
+        axis=0,
+    )
+    return {"baseline_tv": base_tvs, "rows": rows, "sampling_floor_tv": floor.tolist()}
+
+
 def _sigma(z: np.ndarray, shots: int) -> np.ndarray:
     return np.sqrt(np.clip(1 - z**2, 1 / shots, None) / shots)
 
@@ -194,6 +279,8 @@ def _sigma(z: np.ndarray, shots: int) -> np.ndarray:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("details", type=Path)
+    p.add_argument("--scan-coherent-errors", action="store_true",
+                   help="Also fit single coherent errors to the counts (about a minute).")
     args = p.parse_args()
     details = json.loads(args.details.read_text(encoding="utf-8"))
     result = analyse(details)
@@ -244,6 +331,19 @@ def main() -> None:
     print(from_model)
     print(f"  mean ratio to ideal where |ideal| > 0.5 ({int(big.sum())} values): "
           f"model {(zm / zi)[big].mean():.3f}, device {(zd / zi)[big].mean():.3f}")
+    relabel = best_wire_relabelling(result)
+    print(f"  best wire relabelling of the model against the device: {relabel[0][1]} "
+          f"(mean total variation distance {relabel[0][0]:.3f}; the identity is {tuple(range(n))})")
+
+    if args.scan_coherent_errors:
+        scan = scan_coherent_errors(details)
+        fmt = lambda xs: " ".join(f"{x:.3f}" for x in xs)  # noqa: E731
+        print("\none coherent error at a time, added to the calibration model and fitted to the counts")
+        print(f"  total variation distance per input, calibration model alone: {fmt(scan['baseline_tv'])}")
+        print(f"  what sampling alone leaves at these shot counts:             {fmt(scan['sampling_floor_tv'])}")
+        for row in scan["rows"]:
+            print(f"  {row['error']:<40} best {row['degrees']:+6.1f} deg, "
+                  f"log-likelihood gain {row['loglik_gain']:+5.1f}, per input: {fmt(row['tv'])}")
 
 
 if __name__ == "__main__":
