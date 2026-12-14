@@ -46,4 +46,12 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUME
 # v4 -> v5: additive only. noise_model (the injected noise probabilities, {}
 #   when none) and, in the forward_only block, expval_diff_over_sigma_rms /
 #   _max: device-minus-analytic <Z> in units of each value's shot-noise sigma.
-RUNRECORD_SCHEMA_VERSION = 5
+# v5 -> v6: additive, with one change of meaning. device_snapshot gains
+#   program_set ({max_executables, max_total_shots}) where the device
+#   advertises program sets, and billing gains estimated_aws_tasks and
+#   estimated_cost_upper_bound_usd. For a forward-only QPU run whose circuits
+#   fit in one program set, estimated_cost_usd is now the program-set price
+#   (one task fee) instead of one fee per circuit; the per-circuit figure is
+#   kept as billing.estimated_cost_upper_bound_usd. estimated_tasks is still
+#   the number of circuits.
+RUNRECORD_SCHEMA_VERSION = 6

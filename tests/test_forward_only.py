@@ -145,3 +145,61 @@ def test_injected_noise_shows_up_above_shot_noise(tmp_path):
     assert noisy.device_executions["executions"] == 8
     assert clean.forward_only["expval_diff_over_sigma_rms"] < 1.6
     assert noisy.forward_only["expval_diff_over_sigma_rms"] > 3.0
+
+
+def test_program_set_estimate_is_one_fee_plus_shots():
+    """52 circuits x 200 shots on Cepheus: $0.30 once, not 52 times."""
+    from qmlsurvey.catalog import estimate_cost_usd
+
+    upper = estimate_cost_usd("rigetti_cepheus", 200, n_tasks=52)
+    bundled = estimate_cost_usd("rigetti_cepheus", 200, n_tasks=52, program_set_executables=100)
+    assert upper == pytest.approx(52 * (200 * 0.000425 + 0.30))
+    assert bundled == pytest.approx(52 * 200 * 0.000425 + 0.30)
+    # More circuits than one program set holds: one fee per program set.
+    assert estimate_cost_usd(
+        "rigetti_cepheus", 200, n_tasks=101, program_set_executables=100
+    ) == pytest.approx(101 * 200 * 0.000425 + 2 * 0.30)
+    # The first billed QPU call: 4 circuits x 100 shots.
+    assert estimate_cost_usd(
+        "rigetti_cepheus", 100, n_tasks=4, program_set_executables=100
+    ) == pytest.approx(0.47)
+    # Simulators are not affected by the argument.
+    assert estimate_cost_usd("sv1", 100, n_tasks=4, program_set_executables=100) == pytest.approx(0.015)
+
+
+def test_only_a_single_forward_only_qpu_batch_is_priced_as_a_program_set():
+    from qmlsurvey.runner import _program_set_executables
+
+    snap = {"program_set": {"max_executables": 100, "max_total_shots": 200000}}
+    assert _program_set_executables("qpu", snap, True, 52, 200) == 100
+    # Training, a simulator, a device without program sets, or a batch that
+    # does not fit in one program set all keep the per-circuit upper bound.
+    assert _program_set_executables("qpu", snap, False, 52, 200) is None
+    assert _program_set_executables("cloud_sim", snap, True, 52, 200) is None
+    assert _program_set_executables("qpu", {}, True, 52, 200) is None
+    assert _program_set_executables("qpu", snap, True, 101, 200) is None
+    assert _program_set_executables("qpu", snap, True, 52, 5000) is None
+
+
+def test_plugin_bundling_check_reads_each_plugin_versions_attribute():
+    from types import SimpleNamespace
+
+    from qmlsurvey.backends import plugin_bundles_program_sets
+
+    assert plugin_bundles_program_sets(SimpleNamespace(_max_program_set_executables=100))
+    assert plugin_bundles_program_sets(
+        SimpleNamespace(_device=SimpleNamespace(_max_program_set_executables=100))
+    )
+    assert plugin_bundles_program_sets(
+        SimpleNamespace(_device=SimpleNamespace(_supports_program_sets=True))
+    )
+    assert not plugin_bundles_program_sets(SimpleNamespace(_max_program_set_executables=None))
+    assert not plugin_bundles_program_sets(
+        SimpleNamespace(_device=SimpleNamespace(_supports_program_sets=False))
+    )
+    assert not plugin_bundles_program_sets(SimpleNamespace())
+    # A local simulator device never bundles.
+    if _braket_installed():
+        from qmlsurvey.backends import get_device
+
+        assert not plugin_bundles_program_sets(get_device("braket.local.qubit", wires=2, shots=10))

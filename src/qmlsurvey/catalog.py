@@ -46,6 +46,7 @@ omitted: it is not gate-based and is out of scope per ROADMAP.md.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -176,6 +177,7 @@ def estimate_cost_usd(
     shots: int,
     n_tasks: int = 1,
     estimated_runtime_minutes: float = CLOUD_SIM_MIN_TASK_MINUTES,
+    program_set_executables: int | None = None,
 ) -> float:
     """Estimate the USD cost of a run.
 
@@ -187,19 +189,25 @@ def estimate_cost_usd(
     ``docs/integration-notes/sv1.md``.
 
     - ``qpu``:       ``n_tasks x (cost_per_shot x shots + per_task_fee)``
+    - ``qpu`` with ``program_set_executables``:
+      ``n_tasks x cost_per_shot x shots + ceil(n_tasks / program_set_executables) x per_task_fee``
     - ``cloud_sim``: ``n_tasks x max(3 s, runtime) x cost_per_minute``
 
-    The ``cloud_sim`` branch is billed-and-reconciled (two SV1 calls). The
-    ``qpu`` branch is an **unverified upper bound**: it charges one task fee per
-    circuit, but every in-catalog QPU advertises Braket *program sets* (up to
-    100 circuits per task, one task fee) and the PennyLane plugin >= 1.35 uses
-    them automatically, so the real task fee may be up to 100x lower. The
-    per-shot term is unaffected. Over-estimating keeps the cost cap safe; do not
-    lower this until a QPU call has been billed (see ROADMAP Phase 3). The
-    first QPU call (Cepheus, 2026-12-14) did go out as one program-set task
-    for 4 circuits, and the SDK's tracker priced it at one fee, but the AWS
-    bill had not been read when this was written
-    (``docs/integration-notes/rigetti_cepheus.md``).
+    The ``cloud_sim`` branch is billed-and-reconciled (SV1 and DM1 calls).
+
+    The plain ``qpu`` branch charges one task fee per circuit. That is an
+    **upper bound**: every in-catalog QPU advertises Braket *program sets* (up
+    to 100 executables per task) and the PennyLane plugin sends a batch as one
+    program set when the device supports them. AWS documents the price as
+    "With program sets, you pay only one per-task fee plus per-shot fees based
+    on the total shots across all programs"
+    (https://docs.aws.amazon.com/braket/latest/developerguide/braket-batching-tasks.html,
+    read 2026-12-14), and the first QPU call (Cepheus, 2026-12-14) did go out
+    as one task for 4 circuits. Pass ``program_set_executables`` (the device's
+    limit) only when the caller knows the circuits will be sent as program
+    sets; the runner does so for a forward-only batch that fits in a single
+    program set, and nowhere else. The AWS bill itself had not been read when
+    this was written (``docs/integration-notes/rigetti_cepheus.md``).
 
     Callers issuing multi-task runs (any batch > 1, any gradient, any epoch
     count) MUST pass the real ``n_tasks``; the default of 1 only covers a single
@@ -208,6 +216,9 @@ def estimate_cost_usd(
     """
     info = CATALOG[backend]
     if info.kind == "qpu":
+        if program_set_executables:
+            billable_tasks = math.ceil(n_tasks / program_set_executables)
+            return info.cost_per_shot_usd * shots * n_tasks + info.per_task_fee_usd * billable_tasks
         per_task = info.cost_per_shot_usd * shots + info.per_task_fee_usd
         return per_task * n_tasks
     if info.kind == "cloud_sim":

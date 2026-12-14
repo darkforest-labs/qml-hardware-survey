@@ -42,7 +42,7 @@ def _make_record() -> RunRecord:
 
 
 def test_schema_version_pinned():
-    assert RUNRECORD_SCHEMA_VERSION == 5
+    assert RUNRECORD_SCHEMA_VERSION == 6
 
 
 def test_rollup_accepts_the_current_schema():

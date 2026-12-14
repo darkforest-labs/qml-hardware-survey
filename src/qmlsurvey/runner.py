@@ -25,6 +25,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+import math
 from typing import Any
 
 import pennylane as qml
@@ -32,7 +33,7 @@ import torch
 from torch import nn
 
 from . import RUNRECORD_SCHEMA_VERSION, __version__, max_workers
-from .backends import describe, device_snapshot, get_device
+from .backends import describe, device_snapshot, get_device, plugin_bundles_program_sets
 from .baselines import MatchedMLP
 from .catalog import estimate_cost_usd, estimate_task_count
 from .model import HybridModel
@@ -141,6 +142,8 @@ class RunRecord:
     # weights), expval_abs_diff_max / _mean, shot_noise_sigma_max,
     # reference_test_acc, prediction_agreement}. {} in train mode.
     forward_only: dict[str, Any] = field(default_factory=dict)
+    # v6: device_snapshot may hold program_set limits; billing may hold
+    # estimated_aws_tasks and estimated_cost_upper_bound_usd; see __init__.py.
     # v5 additive. noise_model: probabilities injected through
     # backends.get_device(noise=...) ({depolarizing_1q, depolarizing_2q});
     # {} when the device ran as it is. forward_only also gains
@@ -392,9 +395,38 @@ def _forward_compare(
     return stats, _preds(dev_pred, dev_logits), _preds(ref_pred, ref_logits), comparison
 
 
-def _braket_billing(tracker, est_cost: float) -> dict[str, Any]:
+def _program_set_executables(
+    kind: str, snapshot: dict[str, Any], forward_only: bool, n_circuits: int, shots: int | None
+) -> int | None:
+    """The device's program-set size, if this run goes out as ONE program set.
+
+    Only a forward-only QPU run qualifies: it submits a single batch, one
+    circuit per test input. That batch must fit the device's limits on
+    executables and total shots. Anything else (training, or a batch that
+    would need several program sets) keeps the one-fee-per-circuit upper
+    bound, because how the plugin splits it is not something this project has
+    seen billed.
+    """
+    if kind != "qpu" or not forward_only or not shots:
+        return None
+    limits = (snapshot or {}).get("program_set") or {}
+    max_executables, max_total_shots = limits.get("max_executables"), limits.get("max_total_shots")
+    if not max_executables or n_circuits > max_executables:
+        return None
+    if max_total_shots and n_circuits * shots > max_total_shots:
+        return None
+    return int(max_executables)
+
+
+def _braket_billing(
+    tracker, est_cost: float, est_aws_tasks: int | None = None, est_upper_bound: float | None = None
+) -> dict[str, Any]:
     """Serialise a braket.tracking.Tracker into the RunRecord billing block."""
     out: dict[str, Any] = {"estimated_cost_usd": float(est_cost)}
+    if est_aws_tasks is not None:
+        out["estimated_aws_tasks"] = int(est_aws_tasks)
+    if est_upper_bound is not None:
+        out["estimated_cost_upper_bound_usd"] = float(est_upper_bound)
     try:
         stats = tracker.quantum_tasks_statistics()
         per_device: dict[str, Any] = {}
@@ -429,13 +461,18 @@ def _confirm_cost(
     assume_yes: bool,
     n_tasks: int = 1,
     snapshot: dict[str, Any] | None = None,
+    aws_tasks: int | None = None,
 ) -> None:
     info = describe(backend)
     if info.kind == "local_sim":
         return
+    # aws_tasks differs from n_tasks only when the circuits go out as program sets.
+    what = f"{n_tasks} tasks"
+    if aws_tasks is not None and aws_tasks != n_tasks:
+        what = f"{n_tasks} circuits in {aws_tasks} program-set task(s)"
     if est_cost > max_cost:
         sys.exit(
-            f"Estimated cost ${est_cost:.4f} ({n_tasks} tasks) exceeds --max-cost-usd "
+            f"Estimated cost ${est_cost:.4f} ({what}) exceeds --max-cost-usd "
             f"${max_cost:.4f}. Aborting. Reduce epochs / batch, not the cap."
         )
     if assume_yes:
@@ -447,7 +484,7 @@ def _confirm_cost(
         f"\nBackend       : {info.name} ({info.kind})\n"
         f"Device status : {snap.get('status', 'unknown')}, available now: {avail_s}\n"
         f"Queue depth   : {snap.get('queue_depth', 'unknown')}\n"
-        f"Est. tasks    : {n_tasks}\n"
+        f"Est. tasks    : {what}\n"
         f"Estimated cost: ${est_cost:.4f}\n"
         f"Cost cap      : ${max_cost:.4f}\n"
     )
@@ -503,9 +540,24 @@ def run(
         n_layers=n_layers,
         epochs=0 if forward_only else epochs,
     )
-    est_cost = estimate_cost_usd(backend, shots or 0, n_tasks=n_tasks)
     snapshot = device_snapshot(backend)  # {} for local sims; free otherwise.
-    _confirm_cost(backend, est_cost, max_cost_usd, assume_yes, n_tasks=n_tasks, snapshot=snapshot)
+    # A forward-only QPU batch that fits in one program set is priced as one
+    # task; everything else as one task per circuit (see catalog.estimate_cost_usd).
+    ps_executables = _program_set_executables(info.kind, snapshot, forward_only, n_tasks, shots)
+    est_upper_bound = estimate_cost_usd(backend, shots or 0, n_tasks=n_tasks)
+    est_cost = estimate_cost_usd(
+        backend, shots or 0, n_tasks=n_tasks, program_set_executables=ps_executables
+    )
+    est_aws_tasks = math.ceil(n_tasks / ps_executables) if ps_executables else n_tasks
+    if ps_executables:
+        print(
+            f"Cost estimate: ${est_cost:.4f} for {n_tasks} circuits in {est_aws_tasks} program-set "
+            f"task(s); ${est_upper_bound:.4f} if they were sent as separate tasks."
+        )
+    _confirm_cost(
+        backend, est_cost, max_cost_usd, assume_yes,
+        n_tasks=n_tasks, snapshot=snapshot, aws_tasks=est_aws_tasks,
+    )
 
     model_kwargs = dict(
         in_features=meta["in_features"],
@@ -533,6 +585,13 @@ def run(
     device = get_device(backend, wires=n_qubits, shots=shots, noise=noise or None)
     if noise:
         print(f"Injected noise: {noise}")
+    if ps_executables and not plugin_bundles_program_sets(device):
+        # Creating the device submits nothing, so stopping here costs nothing.
+        sys.exit(
+            f"The estimate (${est_cost:.4f}) assumes one program-set task, but the installed "
+            "Braket plugin will not bundle this batch, which would cost "
+            f"${est_upper_bound:.4f}. Nothing was submitted."
+        )
     if forward_only:
         # The target model's own random init is thrown away, so it must not
         # advance the RNG stream the classical baseline is initialised from.
@@ -592,11 +651,26 @@ def run(
     finally:
         if bill_tracker is not None:
             bill_tracker.stop()
-    billing = _braket_billing(bill_tracker, est_cost) if bill_tracker is not None else {}
+    billing = (
+        _braket_billing(
+            bill_tracker, est_cost, est_aws_tasks, est_upper_bound if ps_executables else None
+        )
+        if bill_tracker is not None
+        else {}
+    )
     if billing.get("billed_cost_usd") is not None:
         print(
             f"Billed   : ${billing['billed_cost_usd']:.4f} vs estimated ${est_cost:.4f} "
             f"(x{billing.get('billed_over_estimated') or 0:.2f})"
+        )
+    aws_tasks = sum(
+        sum((st.get("tasks") or {}).values())
+        for st in (billing.get("quantum_tasks_statistics") or {}).values()
+    )
+    if billing.get("quantum_tasks_statistics") and aws_tasks != est_aws_tasks:
+        print(
+            f"WARNING: estimated {est_aws_tasks} Braket task(s) but the SDK tracker counted "
+            f"{aws_tasks}. The cost estimate was built on the wrong task count."
         )
     print(
         f"Quantum  : test={qstats.final_test_acc:.3f} best={qstats.best_test_acc:.3f} "

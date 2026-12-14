@@ -80,6 +80,14 @@ injected into a density-matrix simulator; null when the device ran as it is) and
 differences of a finite-shot forward-only run, in units of each value's
 shot-noise σ. An RMS near 1 is sampling error alone.
 
+v6 adds `billing_estimated_aws_tasks`, `estimated_cost_upper_bound_usd` and
+`program_set_max_executables`, and changes one meaning. A forward-only QPU run
+whose circuits fit in one Braket program set is sent as a single task, so from
+v6 its `estimated_cost_usd` is the program-set price (one task fee plus
+shots) and the one-fee-per-circuit figure is the upper-bound column. In
+earlier records `estimated_cost_usd` is always one fee per circuit.
+`estimated_tasks` remains the number of circuits in every version.
+
 ## What this dataset is not
 
 * Not an accuracy benchmark. Hybrid models here are tiny (4–12 qubits, 1–8

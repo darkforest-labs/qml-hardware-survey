@@ -84,15 +84,20 @@ status, in-window flag and queue depth live.
 > fee per 100 circuits: about **$5.50** for one gradient step on one input on
 > Cepheus (not $23), about **$1,050** for one full-batch epoch (not $4,600),
 > and about **$4.70** for a forward pass over all 52 parity test inputs. IonQ
-> barely changes because its per-shot price dominates either way. None of the
-> program-set figures has been billed yet; `catalog.estimate_cost_usd` still
-> returns the upper bound, so the cost cap errs on the safe side. The first
-> QPU call (2026-12-14, Cepheus, 4 circuits × 100 shots) settled how a batch
-> is submitted: as **one** program-set task of 4 executables. What AWS charges
-> for that task is settled only by the bill, which has not been read yet: the
-> SDK's cost tracker reports $0.47, but it prices a QPU task as one fee plus
-> shots by construction, so its figure is not independent evidence. See
-> `docs/integration-notes/rigetti_cepheus.md`.
+> barely changes because its per-shot price dominates either way.
+>
+> **Update 2026-12-14.** The first QPU call (Cepheus, 4 circuits × 100 shots)
+> went out as **one** program-set task of 4 executables, and the AWS developer
+> guide states the price: "With program sets, you pay only one per-task fee
+> plus per-shot fees based on the total shots across all programs"
+> ([Running multiple programs](https://docs.aws.amazon.com/braket/latest/developerguide/braket-batching-tasks.html)).
+> That makes the call $0.47, which is also what the SDK's cost tracker
+> reports; the AWS bill itself has not been read. The runner now prices a
+> forward-only QPU batch that fits in one program set as one task and checks,
+> before submitting, that the installed plugin will bundle it.
+> `catalog.estimate_cost_usd` keeps the one-fee-per-circuit upper bound for
+> everything else, training included, so the training figures in the table
+> above are still upper bounds. See `docs/integration-notes/rigetti_cepheus.md`.
 
 End-to-end training on hardware at this batch size is not something this
 project will buy under either cost model; see `ROADMAP.md` Phase 4 for the
@@ -195,10 +200,16 @@ that produced the weights is under `forward_only.training`. v5 is additive
 over v4 and adds `noise_model` (the injected noise probabilities, empty when
 none) and, for finite-shot forward-only runs, the device-minus-analytic ⟨Z⟩
 differences in units of shot-noise σ (`expval_diff_over_sigma_rms` / `_max`).
+v6 records the device's program-set limits in `device_snapshot.program_set`
+and adds `billing.estimated_aws_tasks` and
+`billing.estimated_cost_upper_bound_usd`. It also changes one meaning: for a
+forward-only QPU run whose circuits fit in one program set,
+`estimated_cost_usd` is the program-set price (one task fee), and the
+one-fee-per-circuit figure moves to the upper-bound field.
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`
-for publishing to Hugging Face. It accepts v1 through v5 records.
+for publishing to Hugging Face. It accepts v1 through v6 records.
 
 ---
 

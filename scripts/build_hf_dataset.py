@@ -10,10 +10,10 @@ Three outputs under ``datasets/qml-hardware-survey/data/``:
   ``run_id``, ``model_kind``, ``sample_idx``, ``y_true``, ``y_pred``,
   ``logits``.
 
-This script is **stdlib only** and accepts schema v1 through v5 records.
+This script is **stdlib only** and accepts schema v1 through v6 records.
 v1 records contribute a runs row but emit no epochs/predictions (the newer
 fields default to empty and are simply skipped — the gap stays honest); the
-v3, v4 and v5 ``runs`` columns are null on older records.
+v3 to v6 ``runs`` columns are null on older records.
 """
 
 from __future__ import annotations
@@ -110,6 +110,11 @@ def _flat_run_row(run_id: str, rec: dict[str, Any]) -> dict[str, Any]:
         "device_available_at_submit": snap.get("is_available"),
         "billing_billed_cost_usd": billing.get("billed_cost_usd"),
         "billing_s3_result_uri": billing.get("s3_result_uri"),
+        # v6: Braket tasks the estimate assumed (1 for a forward-only QPU batch
+        # sent as one program set) and the one-fee-per-circuit upper bound.
+        "billing_estimated_aws_tasks": billing.get("estimated_aws_tasks"),
+        "estimated_cost_upper_bound_usd": billing.get("estimated_cost_upper_bound_usd"),
+        "program_set_max_executables": (snap.get("program_set") or {}).get("max_executables"),
         "run_mode": rec.get("run_mode", "train"),
         "forward_trained_on": fwd.get("trained_on"),
         "forward_expval_abs_diff_max": fwd.get("expval_abs_diff_max"),

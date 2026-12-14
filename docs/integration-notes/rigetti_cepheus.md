@@ -53,15 +53,18 @@ same circuit run twice.
 |---|---|---|
 | Braket tasks | 1 if the batch goes out as a program set, 4 if not | **1** program-set task holding 4 programs / 4 executables (task metadata) |
 | shots | 400 | 400 requested, 400 successful |
-| cost, Braket SDK Tracker | $0.47 for one task, $1.37 for four (the runner's estimate is the $1.37 upper bound) | **$0.47** (1 task, 400 shots) |
-| cost on the AWS bill | — | not checked yet |
+| cost, Braket SDK Tracker | $0.47 for one task, $1.37 for four (the runner's estimate at the time was the $1.37 upper bound) | **$0.47** (1 task, 400 shots) |
+| cost by AWS's documented price for a program set | one task fee plus shots | **$0.47** |
+| cost on the AWS bill | — | not read yet |
 | executions counted by `qml.Tracker` | — | none; it records nothing on the program-set path |
 | task created → ended | — | **5 h 31 min** (19,875 s) |
 
 The SDK Tracker prices a QPU task as one task fee plus shots by construction.
 Its $0.47 follows from "one task was created"; it is not a reading of what AWS
-charged. Whether a program set costs one fee or one per executable is settled
-by the bill.
+charged. The price itself is documented: "With program sets, you pay only one
+per-task fee plus per-shot fees based on the total shots across all programs"
+([Running multiple programs](https://docs.aws.amazon.com/braket/latest/developerguide/braket-batching-tasks.html),
+read 2026-12-14). The bill is the remaining confirmation.
 
 ### The wait
 
@@ -186,9 +189,12 @@ correctly when they read 0.
 1. **A batch goes out as one task.** 4 circuits were submitted as a single
    program-set task of 4 executables and 400 shots, as the offline rehearsal
    predicted. On SV1 and DM1 the same 4 circuits are 4 tasks.
-2. **The charge is not established yet.** The SDK Tracker counts one task and
-   reports $0.47; the upper bound is $1.37. `catalog.estimate_cost_usd` still
-   returns the upper bound and stays that way until the bill is read.
+2. **The charge is $0.47 by AWS's documented price, and the bill has not been
+   read.** One task fee plus 400 shots, which is also what the SDK Tracker
+   reports. From schema v6 the runner prices a forward-only QPU batch that
+   fits in one program set that way, and refuses to submit if the installed
+   plugin would not bundle it. Training runs keep the one-fee-per-circuit
+   upper bound.
 3. **The wait was 5.5 hours, and the queue figures did not explain it.** The
    task's reported position stayed at 91 from 02:08 until 07:24:50, including
    3 h 25 min of open execution window with the device `ONLINE` at every
@@ -231,7 +237,7 @@ one calibration cycle, 100 shots per input).
 
 ## Spend
 
-- 2026-12-14 forward-only call: **$0.47** by the Braket SDK Tracker, at most
-  $1.37 if a program set is charged per executable. To be confirmed against
-  the AWS bill.
-- Phase-3 cumulative: **$0.47** (at most $1.37) of the $5.00 cap.
+- 2026-12-14 forward-only call: **$0.47** (one task fee plus 400 shots; the
+  Braket SDK Tracker and AWS's documented program-set price agree; the bill
+  has not been read).
+- Phase-3 cumulative: **$0.47** of the $5.00 cap.

@@ -177,14 +177,38 @@ def describe(backend: str) -> BackendInfo:
     return CATALOG[backend]
 
 
+PROGRAM_SET_ACTION = "braket.ir.openqasm.program_set"
+
+
+def plugin_bundles_program_sets(device) -> bool:
+    """Whether this Braket plugin device will send a batch as one program set.
+
+    The plugin decides when the device is created, from the device's
+    properties. The attribute it keeps differs by version:
+    ``_max_program_set_executables`` on 1.35 and 1.36, ``_supports_program_sets``
+    on 1.33. On 1.35 and earlier ``qml.device`` returns a facade whose
+    ``_device`` is the plugin device, so both objects are checked. Unknown
+    versions answer False, which makes the caller refuse rather than guess.
+    """
+    for obj in (device, getattr(device, "_device", None)):
+        if obj is None:
+            continue
+        if getattr(obj, "_max_program_set_executables", None) is not None:
+            return True
+        if getattr(obj, "_supports_program_sets", False) is True:
+            return True
+    return False
+
+
 def device_snapshot(backend: str) -> dict:
     """Best-effort, free, read-only snapshot of a Braket device's current state.
 
     Returns ``{}`` for local simulators. For cloud sims and QPUs, returns
     status, ``is_available`` (inside an execution window right now), queue
-    depth, qubit count, listed price and the UTC execution windows. Never
-    raises: any failure is recorded under ``"error"`` so a RunRecord can still
-    be written. Pattern borrowed from rydberg-playground's ``aquila_snapshot``.
+    depth, qubit count, listed price, the UTC execution windows and, where the
+    device advertises them, its program-set limits. Never raises: any failure
+    is recorded under ``"error"`` so a RunRecord can still be written. Pattern
+    borrowed from rydberg-playground's ``aquila_snapshot``.
     """
     info = CATALOG[backend]
     if info.kind == "local_sim" or not info.arn:
@@ -215,6 +239,13 @@ def device_snapshot(backend: str) -> dict:
             cost = getattr(svc, "deviceCost", None)
             if cost is not None:
                 snap["listed_cost"] = {"price": float(cost.price), "unit": str(cost.unit)}
+        for key, action in (getattr(props, "action", None) or {}).items():
+            if str(getattr(key, "value", key)) == PROGRAM_SET_ACTION:
+                limits = action.dict() if hasattr(action, "dict") else dict(action)
+                snap["program_set"] = {
+                    "max_executables": limits.get("maximumExecutables"),
+                    "max_total_shots": limits.get("maximumTotalShots"),
+                }
         paradigm = getattr(props, "paradigm", None)
         qc = getattr(paradigm, "qubitCount", None)
         if qc is not None:
