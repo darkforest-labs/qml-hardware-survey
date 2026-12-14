@@ -1,9 +1,16 @@
-# Rigetti Cepheus-1-108Q — first QPU call
+# Rigetti Cepheus-1-108Q — first QPU calls
 
-One paid call so far (2026-12-14): a forward-only pass over 4 parity test
-inputs at 100 shots each. It was made to learn how a QPU batch is submitted
-and charged, not to measure accuracy. Read `sv1.md` for the forward-only mode
-and `dm1.md` for the gate-noise prediction this is compared against.
+Two paid calls, both on 2026-12-14 and both forward-only: 4 parity test
+inputs at 100 shots, made to learn how a QPU batch is submitted and charged,
+and then the full test split, 52 inputs at 200 shots. Read `sv1.md` for the
+forward-only mode and `dm1.md` for the gate-noise prediction these are
+compared against.
+
+In short: a batch goes out as one program-set task with one task fee; the
+classifier's predictions survive (4 of 4, then 51 of 52); the expectation
+values shrink to about 0.57 of their ideal size in both calls, on different
+qubits, where the published calibration predicts 0.75; and turnaround was
+5.5 hours once and under 5 minutes once.
 
 ## Setup
 
@@ -235,9 +242,139 @@ What this does *not* say: anything about accuracy (4 inputs, 3 distinct
 circuits), or about this device in general (one task, one qubit placement,
 one calibration cycle, 100 shots per input).
 
+## Second paid call — 2026-12-14 — the full test split, 52 inputs × 200 shots
+
+Record: `results/phase3/cepheus_forward/2026-12-14T18-41-40+00-00_rigetti_cepheus_parity.json`
+(schema v6), with its `.task_details.json` next to it. Reproduce with:
+
+```powershell
+python -m qmlsurvey.runner --backend rigetti_cepheus --task parity --shots 200 `
+    --forward-only --max-cost-usd 4.75 `
+    --experiment-group phase3-cepheus-forward --out-dir results/phase3/cepheus_forward
+```
+
+Before submitting: `doctor` passed with the S3 probe and showed the device
+`ONLINE`, in its window, queue 0; the identical command on
+`braket.local.qubit` executed 52 circuits; an offline rehearsal with task
+creation blocked showed one program set of 52 executables and 10,400 shots;
+and the runner, which now prices such a batch as one task, estimated $4.72
+($20.02 if the circuits were sent as separate tasks) and confirmed that the
+installed plugin would bundle them.
+
+What ran: the same weights, on all 52 test inputs. They are 14 distinct bit
+patterns, so most circuits ran more than once (up to 8 times).
+
+### Predicted vs submitted vs charged
+
+| quantity | predicted | observed |
+|---|---|---|
+| Braket tasks | 1 | **1** program-set task holding 52 programs / 52 executables |
+| shots | 10,400 | 10,400 requested, 10,400 successful |
+| cost, runner estimate and AWS's documented price | $4.72 | |
+| cost, Braket SDK Tracker | | **$4.72** |
+| cost on the AWS bill | | not read yet |
+| task created → ended | — | **4 min 35 s** (274.5 s) |
+
+The queue was empty at submission. The task was at position 1 for about two
+minutes, `RUNNING` for two to three, and done.
+
+### Device vs analytic
+
+208 ⟨Z⟩ values (52 inputs × 4 qubits).
+
+| quantity | observed |
+|---|---|
+| largest absolute difference | 0.548 |
+| mean absolute difference | 0.249 (first call: 0.317) |
+| difference ÷ shot-noise σ, RMS over the 208 | 8.46 |
+| difference ÷ shot-noise σ, largest | 23.3 |
+| values with the analytic sign | 190 of 208 |
+| test accuracy, device / analytic | 0.981 / 1.000 (51 and 52 of 52) |
+| predictions that agree | 51 of 52 |
+
+σ is smaller at 200 shots, so the RMS in σ units is not comparable with the
+first call's 5.50; the absolute differences are. All 18 values with the wrong
+sign have an analytic magnitude of 0.25 or less; none of the 135 values above
+0.3 changed sign. The one changed prediction is input 18 (bit pattern 0011,
+label 0), the input with the smallest analytic logit margin in the test split
+(1.60, against a median of 4.45). Across the split the device's margins are
+about half the analytic ones (median 2.26).
+
+### What the device ran
+
+- **Different qubits from the first call.** Wires 0–3 were placed on physical
+  qubits 7, 6, 15, 16, again a 4-cycle with no SWAPs, and the native gate
+  counts are the same: 56 `rx`, 76 `rz`, 8 `cz`.
+- The compiled program is again equivalent to the submitted one, and the
+  stored ⟨Z⟩ values again follow from the raw counts (same tests).
+
+Published calibration (properties updated 18:32 UTC, four minutes before
+submission):
+
+| wire | physical qubit | simultaneous 1q RB | readout | T1 | T2 |
+|---|---|---|---|---|---|
+| 0 | 7 | 0.99828 | 0.970 | 53.7 µs | 23.4 µs |
+| 1 | 6 | 0.99814 | 0.982 | 26.9 µs | 17.9 µs |
+| 2 | 15 | 0.99734 | 0.978 | 31.3 µs | 14.3 µs |
+| 3 | 16 | 0.99799 | 0.983 | 27.9 µs | 14.6 µs |
+| device median | | 0.99656 | 0.966 | | |
+
+CZ fidelity: 6–7 0.9940, 6–15 0.9917, 15–16 0.9889, 7–16 0.9843; device
+median 0.9859.
+
+### Device vs the calibration model
+
+Same model as for the first call, built from the table above. The third
+column is that model with every gate-error probability multiplied by 2, the
+best single factor found by `analyse_task_details.py --fit-noise-scale`.
+
+| | ideal | calibration model | gate errors × 2 | device |
+|---|---|---|---|---|
+| mean ratio to ideal, the 121 values with \|ideal\| > 0.5 | 1 | 0.745 | 0.579 | 0.567 |
+| device − this, ÷ σ, RMS over the 208 values | 8.46 | 2.44 | 1.34 | |
+| mean total variation distance, device vs this | | 0.152 | 0.118 | |
+
+Sampling alone would leave a total variation distance of 0.089.
+
+Identical circuits agree with each other: their ⟨Z⟩ values scatter around the
+mean of their group with an RMS of 1.04 in σ units, which is sampling error.
+
+The conditional error of the first call is nearly absent. On the label-1
+inputs, pooled, wires 0, 1, 3 read 1, 1, 1 in 1,827 shots, and wire 2 read 1
+in 153 of them (8.4 %, model 3.8 %). In the first call it was 36 to 54 %.
+
+### Findings
+
+1. **One task again, and the estimate was exact.** 52 circuits, one
+   program-set task, $4.72 estimated and $4.72 on the SDK Tracker.
+2. **Turnaround was under five minutes with an empty queue.** The 5.5 hours
+   of the first call came from the device not executing, not from the method.
+3. **51 of 52 predictions survive.** The one that does not is the input with
+   the smallest margin. Margins are roughly halved everywhere.
+4. **The expectation values shrink by the same amount as in the first call.**
+   0.567 of ideal here, 0.573 there, on different qubits eleven hours apart,
+   with the calibration model predicting 0.745 both times.
+5. **The device looks roughly like its published calibration with gate errors
+   doubled.** One factor of 2 on every gate error brings the model's shrink to
+   0.579 and its distance from the device most of the way to sampling error
+   (RMS 2.44 → 1.34 σ, total variation 0.152 → 0.118 against 0.089), not all
+   the way. The same factor also matches the first call's average shrink
+   (0.575 against 0.573) but not its outcome pattern. The factor is relative
+   to this model, which already charges a per-Clifford fidelity per pulse.
+6. **The first call's conditional error did not recur.** It belonged to those
+   four qubits or to that moment, minutes after the device resumed from hours
+   without executing. Which of the two is not established.
+7. **Within a task the device is repeatable** to sampling error.
+
+What this does *not* say: how the device behaves on other circuits, on other
+days or on other qubits (two tasks, two placements, one day), or anything
+about training on it.
+
 ## Spend
 
-- 2026-12-14 forward-only call: **$0.47** (one task fee plus 400 shots; the
-  Braket SDK Tracker and AWS's documented program-set price agree; the bill
-  has not been read).
-- Phase-3 cumulative: **$0.47** of the $5.00 cap.
+- 2026-12-14 forward-only call, 4 inputs × 100 shots: **$0.47**.
+- 2026-12-14 forward-only call, 52 inputs × 200 shots: **$4.72**.
+- Both figures are one task fee plus shots: the Braket SDK Tracker and AWS's
+  documented program-set price agree. The AWS bill has not been read.
+- Phase-3 cumulative: **$5.19** against the $5.00 cap. The second call was
+  approved in advance with that total stated.

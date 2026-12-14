@@ -25,6 +25,11 @@ one-qubit error. There is no crosstalk, leakage or idle decoherence.
 fits its size to the counts: a conditional-phase error on one `cz` pair, or a
 phase error on one wire after each `cz` that touches it. It answers "would a
 single miscalibrated gate explain the difference", nothing more.
+
+`--fit-noise-scale` multiplies every gate-error probability of the model by
+one factor and fits that factor to the counts. It answers "does the device
+look like the published model with uniformly larger gate errors, and how much
+larger".
 """
 from __future__ import annotations
 
@@ -272,6 +277,55 @@ def scan_coherent_errors(details: dict[str, Any], steps: int = 49) -> dict[str, 
     return {"baseline_tv": base_tvs, "rows": rows, "sampling_floor_tv": floor.tolist()}
 
 
+def fit_noise_scale(details: dict[str, Any], factors: np.ndarray | None = None) -> dict[str, Any]:
+    """Scale the model's gate-error probabilities by one factor and fit it to the counts.
+
+    Readout error is left at its published value. Returns, per factor, the
+    log-likelihood of the counts, the RMS of (device - model) <Z> in
+    shot-noise units and the mean total variation distance, plus what
+    sampling alone would leave at the best factor.
+    """
+    base = calibration_noise(details)
+    n = n_wires(details)
+    counts = [
+        np.array([ex["counts"].get(format(k, f"0{n}b"), 0) for k in range(2**n)], dtype=float)
+        for ex in details["executables"]
+    ]
+    factors = np.arange(0.5, 5.01, 0.25) if factors is None else factors
+    rows, best_probs = [], None
+    for factor in factors:
+        noise = {
+            "depolarizing_per_rx": {w: min(v * factor, 0.75) for w, v in base["depolarizing_per_rx"].items()},
+            "two_qubit_depolarizing_per_cz": {
+                k: min(v * factor, 0.9375) for k, v in base["two_qubit_depolarizing_per_cz"].items()
+            },
+            "readout_bitflip": base["readout_bitflip"],
+        }
+        loglik, tvs, zs, probs = 0.0, [], [], []
+        for i, c in enumerate(counts):
+            p = probabilities(compiled_circuit(details, i, noise), density_matrix=True)
+            p = np.clip(p, 1e-9, None)
+            p = p / p.sum()
+            shots = c.sum()
+            loglik += float((c * np.log(p)).sum())
+            tvs.append(0.5 * float(np.abs(p - c / shots).sum()))
+            zm, zd = z_expectations(p), z_expectations(c / shots)
+            zs.append((zd - zm) / _sigma(zm, int(shots)))
+            probs.append(p)
+        row = {"factor": float(factor), "loglik": loglik, "tv_mean": float(np.mean(tvs)),
+               "z_rms_sigma": float(np.sqrt((np.concatenate(zs) ** 2).mean()))}
+        if not rows or loglik > max(r["loglik"] for r in rows):
+            best_probs = probs
+        rows.append(row)
+    best = max(rows, key=lambda r: r["loglik"])
+    rng = np.random.default_rng(0)
+    floor = np.mean([
+        [0.5 * np.abs(rng.multinomial(int(c.sum()), p) / c.sum() - p).sum() for c, p in zip(counts, best_probs)]
+        for _ in range(200)
+    ])
+    return {"rows": rows, "best": best, "sampling_floor_tv_mean": float(floor)}
+
+
 def _sigma(z: np.ndarray, shots: int) -> np.ndarray:
     return np.sqrt(np.clip(1 - z**2, 1 / shots, None) / shots)
 
@@ -281,6 +335,8 @@ def main() -> None:
     p.add_argument("details", type=Path)
     p.add_argument("--scan-coherent-errors", action="store_true",
                    help="Also fit single coherent errors to the counts (about a minute).")
+    p.add_argument("--fit-noise-scale", action="store_true",
+                   help="Also fit one factor on all gate-error probabilities to the counts.")
     args = p.parse_args()
     details = json.loads(args.details.read_text(encoding="utf-8"))
     result = analyse(details)
@@ -334,6 +390,18 @@ def main() -> None:
     relabel = best_wire_relabelling(result)
     print(f"  best wire relabelling of the model against the device: {relabel[0][1]} "
           f"(mean total variation distance {relabel[0][0]:.3f}; the identity is {tuple(range(n))})")
+
+    if args.fit_noise_scale:
+        fit = fit_noise_scale(details)
+        one = next(r for r in fit["rows"] if r["factor"] == 1.0)
+        best = fit["best"]
+        print("\ngate-error probabilities of the calibration model multiplied by one factor")
+        print(f"  factor 1.00 (published): <Z> RMS {one['z_rms_sigma']:.2f} sigma, "
+              f"mean total variation distance {one['tv_mean']:.3f}")
+        print(f"  best factor {best['factor']:.2f}: <Z> RMS {best['z_rms_sigma']:.2f} sigma, "
+              f"mean total variation distance {best['tv_mean']:.3f} "
+              f"(sampling alone: {fit['sampling_floor_tv_mean']:.3f}), "
+              f"log-likelihood gain {best['loglik'] - one['loglik']:+.1f}")
 
     if args.scan_coherent_errors:
         scan = scan_coherent_errors(details)

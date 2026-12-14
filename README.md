@@ -92,7 +92,9 @@ status, in-window flag and queue depth live.
 > plus per-shot fees based on the total shots across all programs"
 > ([Running multiple programs](https://docs.aws.amazon.com/braket/latest/developerguide/braket-batching-tasks.html)).
 > That makes the call $0.47, which is also what the SDK's cost tracker
-> reports; the AWS bill itself has not been read. The runner now prices a
+> reports; the AWS bill itself has not been read. A second call the same day,
+> all 52 parity test inputs at 200 shots, also went out as one task ($4.72).
+> The runner now prices a
 > forward-only QPU batch that fits in one program set as one task and checks,
 > before submitting, that the installed plugin will bundle it.
 > `catalog.estimate_cost_usd` keeps the one-fee-per-circuit upper bound for

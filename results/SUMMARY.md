@@ -69,3 +69,4 @@ Estimated vs executed task counts and estimated vs billed cost, per run. `billed
 | 2026-12-13T23:42:13+00:00 | sv1 | parity | forward_only | 204/4 | 30 | 100 | — | 4 | 4 | 4 | 0.0150 | 0.0150 | 12.00 | 1.0000 | — | 0.5000 | True |
 | 2026-12-14T01:56:51+00:00 | dm1 | parity | forward_only | 204/4 | 30 | 100 | 1q 0.0051, 2q 0.0179 | 4 | 4 | 4 | 0.0150 | 0.0150 | 12.00 | 1.0000 | 3.57 | 0.5000 | True |
 | 2026-12-14T07:27:47+00:00 | rigetti_cepheus | parity | forward_only | 204/4 | 30 | 100 | — | 4 | — | 1 | 1.3700 | 0.4700 | — | 1.0000 | 5.50 | 0.5000 | True |
+| 2026-12-14T18:41:40+00:00 | rigetti_cepheus | parity | forward_only | 204/52 | 30 | 200 | — | 52 | — | 1 | 4.7200 | 4.7200 | — | 0.9808 | 8.46 | 0.6731 | True |
