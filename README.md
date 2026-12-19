@@ -48,6 +48,12 @@ status, in-window flag and queue depth live.
 1. Every cloud-sim and QPU run requires `--max-cost-usd N` (default 0, so a
    missing flag aborts) and an interactive `confirm` prompt showing the task
    count, estimated cost, and whether the device is inside its execution window.
+   Each such run also keeps a receipt: a
+   [braket-ledger](https://github.com/darkforest-labs/braket-ledger) manifest
+   that lists every task the moment it is created, so a session that dies
+   while a task waits in a queue does not lose a paid task. Receipts hold task
+   ARNs, which contain the AWS account id, so they are written to
+   `~/.qmlsurvey/manifests` (or `--manifest-dir`), outside the repository.
 2. Every quantum run is paired with a same-parameter-count classical baseline in
    the same `RunRecord`. The table tells the truth.
 3. No "AI-powered" anything. Device picking is a 40-line weighted rubric.
@@ -192,7 +198,7 @@ python scripts/run_phase0.py
 See [pyproject.toml](pyproject.toml) for deps. Code lives in `src/qmlsurvey/`,
 per-backend integration notes live in `docs/integration-notes/`, every run
 writes a JSON to `results/`. The `RunRecord` schema is versioned via
-`qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `5`). v2 is additive over v1
+`qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `7`). v2 is additive over v1
 and adds per-epoch trace, test-set predictions, circuit fingerprint, init
 hashes, and git / hardware / billing metadata. v3 is additive over v2 and adds
 `estimated_tasks`, `broadcast_expanded`, a pre-submission `device_snapshot`
@@ -210,11 +216,15 @@ and adds `billing.estimated_aws_tasks` and
 `billing.estimated_cost_upper_bound_usd`. It also changes one meaning: for a
 forward-only QPU run whose circuits fit in one program set,
 `estimated_cost_usd` is the program-set price (one task fee), and the
-one-fee-per-circuit figure moves to the upper-bound field.
+one-fee-per-circuit figure moves to the upper-bound field. v7 adds
+`task_timing`: when the Braket SDK reported each task as created, running and
+ended. On a cloud device `quantum.queue_wait_s` and `quantum.device_runtime_s`
+come from it, and are null when the running state was not seen for every
+task. In earlier cloud records both are 0.0, which means "not measured".
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`
-for publishing to Hugging Face. It accepts v1 through v6 records.
+for publishing to Hugging Face. It accepts v1 through v7 records.
 
 ---
 
