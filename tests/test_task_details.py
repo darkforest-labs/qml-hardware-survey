@@ -30,6 +30,20 @@ def _braket_sdk_installed() -> bool:
         return False
 
 
+def test_the_task_is_taken_from_the_receipt_not_from_a_search(tmp_path, monkeypatch):
+    """On an account other projects use, "the latest task on that device" can
+    be someone else's. With a receipt, AWS is not searched at all."""
+    monkeypatch.delenv("QMLSURVEY_TASK_ARN", raising=False)
+    find = _script("fetch_task_details")._find_task_arn
+    receipt = tmp_path / "run.manifest.json"
+    receipt.write_text(json.dumps({"task_arns": ["this-run"]}), encoding="utf-8")
+    assert find(None, "device", None, receipt) == "this-run"
+    for arns in ([], ["one", "two"]):
+        receipt.write_text(json.dumps({"task_arns": arns}), encoding="utf-8")
+        with pytest.raises(SystemExit, match="exactly one"):
+            find(None, "device", None, receipt)
+
+
 def test_angle_expressions_are_evaluated_without_eval():
     analyse = _script("analyse_task_details")
     assert analyse._angle("pi*(p_2/pi - 1)", {"p_2": 0.5}) == pytest.approx(0.5 - np.pi)

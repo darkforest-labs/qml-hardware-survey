@@ -106,10 +106,17 @@ class TaskTimeline:
         }
 
 
-def timed_braket_tracker():
+def timed_braket_tracker(receipt: Any = None, label: Any = None):
     """A `braket.tracking.Tracker` that also keeps a `TaskTimeline` in `.timeline`.
 
     The cost tracking is unchanged. Start and stop it like the SDK's tracker.
+
+    `receipt` is a braket-ledger manifest opened with `open_manifest`. When it
+    is given, every task is written to that file the moment the SDK reports
+    it, under `label`, so a process that dies while waiting leaves a list of
+    the tasks it had already paid for. The PennyLane plugin submits inside its
+    own call and returns only with the result, so this hook is the one place
+    a task's identifier can be caught in time.
     """
     from braket.tracking import Tracker
 
@@ -117,8 +124,24 @@ def timed_braket_tracker():
         def __init__(self) -> None:
             super().__init__()
             self.timeline = TaskTimeline()
+            self.receipt = receipt
+            self.receipt_label = label
+            self.receipt_errors: list[str] = []
 
         def receive_event(self, event: Any) -> None:
+            if self.receipt is not None:
+                # Every event, not only the creation event: the receipt skips
+                # a task it already has, and a task first seen through a
+                # status poll is still worth recording.
+                try:
+                    self.receipt.record(event.arn, label=self.receipt_label)
+                except Exception as exc:  # noqa: BLE001
+                    # Raising here would end the caller's wait for a task that
+                    # is still running and still billed.
+                    message = f"{type(exc).__name__}: {exc}"
+                    if message not in self.receipt_errors:
+                        self.receipt_errors.append(message)
+                        print(f"Receipt problem (the run continues): {message}")
             self.timeline.observe(event)
             super().receive_event(event)
 

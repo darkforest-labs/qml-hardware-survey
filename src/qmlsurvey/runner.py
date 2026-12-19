@@ -10,6 +10,9 @@ device, and it separates circuit fidelity from training under noise.
 Hard guards:
 - QPU and cloud-sim runs require --max-cost-usd; estimated cost must fit and
   the user must type 'yes' interactively (skipped when --yes is passed).
+- QPU and cloud-sim runs keep a receipt: a braket-ledger manifest, outside the
+  repository, that lists each task the moment it is created. If the process
+  dies while a task waits in a queue, the task is still found and fetched.
 """
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ import platform
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,6 +46,14 @@ from .timing import timed_braket_tracker
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = REPO_ROOT / "results"
+# Receipts for paid tasks hold task ARNs, and a task ARN contains the AWS
+# account id. They are written outside the repository, so they cannot be
+# committed and `git clean` cannot delete them.
+MANIFEST_DIR_ENV = "QMLSURVEY_MANIFEST_DIR"
+
+
+def default_manifest_dir() -> Path:
+    return Path(os.environ.get(MANIFEST_DIR_ENV) or Path.home() / ".qmlsurvey" / "manifests")
 # Where --forward-only trains the weights: analytic, free, and the backend the
 # Phase-0 reference records were made on.
 REFERENCE_BACKEND = "default.qubit"
@@ -503,6 +515,46 @@ def _confirm_cost(
         sys.exit("Aborted by user.")
 
 
+def _receipt_device(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """What the device said just before submission, for the receipt.
+
+    braket-ledger's snapshot also keeps the calibration, and the calibration
+    published at submission is the only copy of it there will ever be. It is a
+    free read and never raises. If the device could not be read a moment ago
+    it is not tried again.
+    """
+    if not snapshot.get("arn") or "error" in snapshot:
+        return snapshot
+    try:
+        from braket_ledger import snapshot as ledger_snapshot
+
+        return ledger_snapshot(snapshot["arn"])
+    except Exception:  # noqa: BLE001 — the smaller snapshot is still a record.
+        return snapshot
+
+
+def _open_receipt(manifest_dir: Path, stem: str, body: dict[str, Any]) -> Any:
+    """Start the receipt for a paid run: a braket-ledger manifest, written now.
+
+    Called after the cost check and just before the first task can be created,
+    with a path no earlier run has used. If the file cannot be started the run
+    stops here, where nothing has been spent.
+    """
+    try:
+        from braket_ledger import open_manifest
+    except ImportError:
+        sys.exit(
+            "braket-ledger is not installed, so this paid run would keep no receipt of its "
+            "tasks. Nothing was submitted. Install it with: pip install -e .[braket]"
+        )
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    path = Path(manifest_dir) / f"{stem}_{stamp}_{uuid.uuid4().hex[:6]}.manifest.json"
+    try:
+        return open_manifest(body, path)
+    except Exception as exc:  # noqa: BLE001 — any failure here is before the first task.
+        sys.exit(f"Could not start the receipt {path}: {exc!r}. Nothing was submitted.")
+
+
 def run(
     backend: str,
     task: str,
@@ -521,6 +573,7 @@ def run(
     n_test_subset: int | None = None,
     forward_only: bool = False,
     noise: dict[str, float] | None = None,
+    manifest_dir: Path | None = None,
 ) -> RunRecord:
     if task not in TASKS:
         raise SystemExit(f"Unknown task {task!r}. Available: {sorted(TASKS)}")
@@ -620,11 +673,58 @@ def run(
         tracker = qml.Tracker(device)
     except Exception:  # noqa: BLE001 — tracking is best-effort.
         tracker = None
-    # On Braket cloud devices also capture what AWS will actually bill.
+    # On Braket cloud devices also capture what AWS will actually bill, and
+    # keep a receipt: the tasks are paid for whether or not this process lives
+    # to write its record, and a QPU task can wait for hours.
     bill_tracker = None
+    receipt = None
     if info.kind in ("cloud_sim", "qpu"):
+        run_mode = "forward_only" if forward_only else "train"
+        receipt = _open_receipt(
+            manifest_dir or default_manifest_dir(),
+            f"{backend}_{task}_{run_mode}",
+            {
+                "experiment": experiment_group or f"{task} on {backend}",
+                "written_by": f"qmlsurvey {__version__} runner",
+                "run": {
+                    "backend": backend,
+                    "backend_kind": info.kind,
+                    "task": task,
+                    "run_mode": run_mode,
+                    "seed": seed,
+                    "epochs": epochs,
+                    "lr": lr,
+                    "n_qubits": n_qubits,
+                    "n_layers": n_layers,
+                    "shots": shots,
+                    "n_train": n_train,
+                    "n_test": n_test,
+                    "n_train_subset": n_train_subset,
+                    "n_test_subset": n_test_subset,
+                    "noise": noise,
+                    "notes": notes,
+                    "quantum_init_params_sha256": qinit_hash,
+                    "circuit_fingerprint": fingerprint,
+                    "record_dir": str(out_dir or RESULTS_DIR),
+                },
+                "git": git_info,
+                "estimate": {
+                    "cost_usd": est_cost,
+                    "max_cost_usd": max_cost_usd,
+                    "circuits": n_tasks,
+                    "aws_tasks": est_aws_tasks,
+                },
+                "device": _receipt_device(snapshot),
+            },
+        )
+        print(f"Receipt  : {receipt.path} (lists each task as it is created)")
+        label = (
+            f"forward pass over the test split: {n_test} inputs x {shots} shots"
+            if forward_only
+            else f"training run: {epochs} epoch(s), {n_train} train / {n_test} test inputs"
+        )
         try:
-            bill_tracker = timed_braket_tracker()
+            bill_tracker = timed_braket_tracker(receipt=receipt, label=label)
         except Exception:  # noqa: BLE001 — optional dependency.
             bill_tracker = None
     if bill_tracker is not None:
@@ -656,6 +756,16 @@ def run(
         else:
             qstats, qpreds = _execute()
             executions = {}
+    except BaseException:
+        n_recorded = len(receipt.manifest.get("task_arns", [])) if receipt is not None else 0
+        if n_recorded:
+            print(
+                f"\nThe run stopped before its record was written. {n_recorded} task(s) had "
+                f"already been created; they still run and are still billed.\n"
+                f"They are listed in {receipt.path}\n"
+                f'See their state with: braket-ledger pending "{receipt.path}"'
+            )
+        raise
     finally:
         if bill_tracker is not None:
             bill_tracker.stop()
@@ -692,6 +802,19 @@ def run(
         sum((st.get("tasks") or {}).values())
         for st in (billing.get("quantum_tasks_statistics") or {}).values()
     )
+    if receipt is not None:
+        n_recorded = len(receipt.manifest.get("task_arns", []))
+        print(f"Receipt  : {n_recorded} task(s) recorded in {receipt.path}")
+        if bill_tracker is not None and bill_tracker.receipt_errors:
+            print(
+                "WARNING: the receipt could not be kept up to date "
+                f"({'; '.join(bill_tracker.receipt_errors)})."
+            )
+        elif billing.get("quantum_tasks_statistics") and n_recorded != aws_tasks:
+            print(
+                f"WARNING: the receipt lists {n_recorded} task(s) but the SDK tracker counted "
+                f"{aws_tasks}."
+            )
     if billing.get("quantum_tasks_statistics") and aws_tasks != est_aws_tasks:
         print(
             f"WARNING: estimated {est_aws_tasks} Braket task(s) but the SDK tracker counted "
@@ -842,6 +965,16 @@ def main() -> None:
         default=None,
         help="Override output dir (default: results/).",
     )
+    p.add_argument(
+        "--manifest-dir",
+        type=Path,
+        default=None,
+        help=(
+            "Where a cloud run writes the receipt listing its task ARNs "
+            f"(default: ${MANIFEST_DIR_ENV}, else ~/.qmlsurvey/manifests). An ARN contains "
+            "the AWS account id: keep this outside the repository."
+        ),
+    )
     args = p.parse_args()
     run(
         backend=args.backend,
@@ -857,6 +990,7 @@ def main() -> None:
         notes=args.notes,
         experiment_group=args.experiment_group,
         out_dir=args.out_dir,
+        manifest_dir=args.manifest_dir,
         n_train_subset=args.n_train_subset,
         n_test_subset=args.n_test_subset,
         forward_only=args.forward_only,

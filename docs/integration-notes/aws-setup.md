@@ -141,7 +141,11 @@ either the region is wrong, the IAM policy is missing
 Before invoking anything against `sv1` or `dm1`:
 
 1. `python scripts/doctor.py` returns `OK`, with `QMLSURVEY_S3_BUCKET` set so
-   the S3 probe runs (the runner sends results to that bucket).
+   the S3 probe runs (the runner sends results to that bucket). Keep it set
+   for the run itself: without it the Braket SDK creates its own default
+   bucket in the device's region before it submits. A rehearsal on 2026-12-19
+   with every AWS write refused showed that `CreateBucket` call for IQM
+   Garnet's region.
 2. `--max-cost-usd` is set on every call (Phase-2 contract: \$1 cap total).
 3. The cumulative spend so far in this phase is recorded in `sv1.md` and
    leaves room for this call.
@@ -151,7 +155,15 @@ Before invoking anything against `sv1` or `dm1`:
    printed task count matches the estimate.
 5. For QPUs: the doctor line for the device says `in-window`. Outside the
    window the task queues (and the session blocks) until the window opens.
-6. Afterwards, confirm nothing of this project's is left running:
+6. The run prints a `Receipt  :` line before it submits. That file (in
+   `~/.qmlsurvey/manifests` unless `--manifest-dir` or
+   `QMLSURVEY_MANIFEST_DIR` says otherwise) lists each task the moment it is
+   created. If the session dies while a task waits, the task still runs and
+   is still billed: `braket-ledger pending <receipt>` shows its state, and
+   `python scripts/fetch_task_details.py --manifest <receipt> ...` reads its
+   result. A receipt holds task ARNs, which contain the account id: never
+   copy one into the repository.
+7. Afterwards, confirm nothing of this project's is left running:
    `search_quantum_tasks` for `CREATED` / `QUEUED` / `RUNNING` in each region.
    The account is shared with another project, so read the device and creation
    time of anything listed before concluding it is ours, and never cancel a

@@ -122,8 +122,8 @@ def test_a_cloud_run_writes_the_timing_into_its_record(tmp_path, monkeypatch):
     def local_device(backend, wires, shots=None, noise=None):
         return get_device("default.qubit", wires=wires, shots=shots)
 
-    def tracker_with_one_finished_task():
-        tracker = timed_braket_tracker()
+    def tracker_with_one_finished_task(receipt=None, label=None):
+        tracker = timed_braket_tracker(receipt=receipt, label=label)
         tracker.timeline = TaskTimeline(clock=_clock([0.0, 5.0, 65.0, 95.0, 96.0]))
         sdk_start = tracker.start
 

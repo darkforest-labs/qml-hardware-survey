@@ -12,9 +12,12 @@ Nothing written here identifies the account: no task ARN, no bucket name.
     python scripts/fetch_task_details.py --backend rigetti_cepheus \
         --record results/phase3/cepheus_forward/<record>.json
 
-The task is the most recent one on that device, or the one whose creation time
-starts with `--created-utc` (e.g. 2026-12-14T01:56). `QMLSURVEY_TASK_ARN`
-overrides both. Analyse the output with `scripts/analyse_task_details.py`.
+Name the task with `--manifest`, the receipt the runner wrote for the run: on
+an account that other projects also use, that is the only way to be sure the
+task is this run's. Without it the task is the most recent one on that device,
+or the one whose creation time starts with `--created-utc` (e.g.
+2026-12-14T01:56). `QMLSURVEY_TASK_ARN` overrides all three. Analyse the
+output with `scripts/analyse_task_details.py`.
 """
 from __future__ import annotations
 
@@ -38,10 +41,19 @@ def _iso(t: dt.datetime) -> str:
     return t.astimezone(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-def _find_task_arn(client, device_arn: str, created_prefix: str | None) -> str:
+def _find_task_arn(
+    client, device_arn: str, created_prefix: str | None, manifest: Path | None = None
+) -> str:
     env = os.environ.get("QMLSURVEY_TASK_ARN")
     if env:
         return env
+    if manifest is not None:
+        arns = json.loads(manifest.read_text(encoding="utf-8")).get("task_arns") or []
+        if len(arns) != 1:
+            raise SystemExit(
+                f"The receipt lists {len(arns)} tasks; this script reads a run of exactly one."
+            )
+        return arns[0]
     found = client.search_quantum_tasks(
         filters=[{"name": "deviceArn", "operator": "EQUAL", "values": [device_arn]}],
         maxResults=100,
@@ -111,6 +123,10 @@ def main() -> None:
     p.add_argument("--backend", required=True, help="Catalog name of the QPU, e.g. rigetti_cepheus.")
     p.add_argument("--record", required=True, type=Path, help="The RunRecord this task belongs to.")
     p.add_argument("--created-utc", default=None, help="Prefix of the task's creation time, to pick one.")
+    p.add_argument(
+        "--manifest", type=Path, default=None,
+        help="The receipt the runner wrote for this run; its one task is the task read.",
+    )
     p.add_argument("--queue-csv", type=Path, default=None, help="Optional queue samples to embed.")
     args = p.parse_args()
 
@@ -121,7 +137,7 @@ def main() -> None:
     region = info.arn.split(":")[3]
     session = AwsSession(boto_session=boto3.Session(region_name=region))
     client = boto3.client("braket", region_name=region)
-    arn = _find_task_arn(client, info.arn, args.created_utc)
+    arn = _find_task_arn(client, info.arn, args.created_utc, args.manifest)
     md = client.get_quantum_task(quantumTaskArn=arn)
     if md["status"] != "COMPLETED":
         raise SystemExit(f"Task is {md['status']}, not COMPLETED.")

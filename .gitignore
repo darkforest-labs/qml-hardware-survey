@@ -13,3 +13,9 @@ htmlcov/
 .env
 .aws/
 epistemological_style_guide.md
+# Receipts of paid Braket tasks. They hold task ARNs, and a task ARN contains
+# the AWS account id. The runner writes them outside the repository; these
+# lines are a second guard in case one is pointed here.
+*.manifest.json
+*.manifest.json.tmp
+manifests/
