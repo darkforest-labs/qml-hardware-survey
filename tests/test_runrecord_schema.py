@@ -42,7 +42,7 @@ def _make_record() -> RunRecord:
 
 
 def test_schema_version_pinned():
-    assert RUNRECORD_SCHEMA_VERSION == 6
+    assert RUNRECORD_SCHEMA_VERSION == 7
 
 
 def test_rollup_accepts_the_current_schema():
@@ -66,6 +66,8 @@ def test_record_round_trips_through_json(tmp_path: Path):
     # v3 additive blocks default to empty.
     assert payload["device_snapshot"] == {}
     assert payload["device_executions"] == {}
+    # v7 additive block; a local run has no Braket tasks to time.
+    assert payload["task_timing"] == {}
     # v4 additive fields default to a plain training record.
     assert payload["run_mode"] == "train"
     assert payload["forward_only"] == {}

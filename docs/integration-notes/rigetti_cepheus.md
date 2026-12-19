@@ -237,7 +237,9 @@ correctly when they read 0.
 7. **`queue_wait_s` and `device_runtime_s` in the record are 0.0 because they
    are not populated**, not because there was no wait. The record's
    `wall_time_s` (19,882 s) is almost entirely queue. Timing is in the task
-   details file.
+   details file. *(From schema v7, 2026-12-19, the runner fills both fields
+   from the Braket SDK's task events and adds a `task_timing` block; see
+   `src/qmlsurvey/timing.py`. These two records predate that.)*
 
 What this does *not* say: anything about accuracy (4 inputs, 3 distinct
 circuits), or about this device in general (one task, one qubit placement,

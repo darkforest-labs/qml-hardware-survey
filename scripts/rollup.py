@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "results"
 OUT_PATH = RESULTS_DIR / "SUMMARY.md"
 
-SUPPORTED_SCHEMA = {1, 2, 3, 4, 5, 6}
+SUPPORTED_SCHEMA = {1, 2, 3, 4, 5, 6, 7}
 
 
 def _load_all() -> list[tuple[Path, dict]]:
@@ -102,8 +102,24 @@ def _cross_sim_section(records: list[dict]) -> str:
     return _md_table(headers, rows)
 
 
-def _cloud_section(records: list[dict]) -> str:
+def _task_times(r: dict, details: dict[str, dict]) -> tuple[Any, Any, Any]:
+    """(first created to last ended, waiting, running) in seconds for a paid run.
+
+    From the record's task_timing block (schema v7 on). An older record has no
+    timing of its own; if a task-details file was fetched for it, that file's
+    created-to-ended time is used and the split stays empty.
+    """
+    timing = r.get("task_timing") or {}
+    q = r.get("quantum", {}) or {}
+    if timing:
+        return timing.get("span_s"), q.get("queue_wait_s"), q.get("device_runtime_s")
+    task = (details.get(r.get("_file", "")) or {}).get("task") or {}
+    return task.get("created_to_ended_s"), None, None
+
+
+def _cloud_section(records: list[dict], details: dict[str, dict] | None = None) -> str:
     """Paid runs: what we predicted vs what the device executed and AWS billed."""
+    details = details or {}
     records_sorted = sorted(records, key=lambda r: r.get("timestamp_utc", ""))
     headers = [
         "timestamp_utc",
@@ -120,6 +136,9 @@ def _cloud_section(records: list[dict]) -> str:
         "est_cost_usd",
         "billed_usd",
         "billed_s",
+        "tasks_span_s",
+        "waiting_s",
+        "running_s",
         "q_test_acc",
         "dz_sigma_rms",
         "cls_test_acc",
@@ -143,6 +162,7 @@ def _cloud_section(records: list[dict]) -> str:
         noise = r.get("noise_model") or {}
         noise_s = ", ".join(f"{k.replace('depolarizing_', '')} {v:g}" for k, v in noise.items())
         fwd = r.get("forward_only") or {}
+        span_s, waiting_s, running_s = _task_times(r, details)
         rows.append(
             [
                 str(r.get("timestamp_utc", "—")),
@@ -159,6 +179,9 @@ def _cloud_section(records: list[dict]) -> str:
                 _fmt(r.get("estimated_cost_usd"), "acc"),
                 _fmt(b.get("billed_cost_usd"), "acc"),
                 _fmt(billed_s, "wall"),
+                _fmt(span_s, "wall"),
+                _fmt(waiting_s, "wall"),
+                _fmt(running_s, "wall"),
                 _fmt(q.get("final_test_acc"), "acc"),
                 _fmt(fwd.get("expval_diff_over_sigma_rms"), "wall"),
                 _fmt(c.get("final_test_acc"), "acc"),
@@ -236,6 +259,12 @@ def main() -> None:
     phase0: list[dict] = []
     cloud: list[dict] = []
     other: list[tuple[Path, dict]] = []
+    # Task-details files by the record they belong to (scripts/fetch_task_details.py).
+    details = {
+        d["run_record"]: d
+        for _, d in items
+        if d.get("kind") == "braket_task_details" and d.get("run_record")
+    }
 
     for p, d in items:
         # Per-cell trainability files have no schema_version / group; skip.
@@ -260,7 +289,7 @@ def main() -> None:
         elif group == "phase0-reference":
             phase0.append(d)
         elif isinstance(group, str) and group.startswith(("phase2", "phase3", "phase4")):
-            cloud.append(d)
+            cloud.append({**d, "_file": p.name})
         else:
             other.append((p, d))
 
@@ -310,7 +339,14 @@ def main() -> None:
             "it is one task fee plus shots per task, computed by the SDK and not "
             "read from the AWS bill. "
             "`billed_s` is AWS's billed execution duration (3 s minimum per task on "
-            "the on-demand simulators). `avail_at_submit` is the device's "
+            "the on-demand simulators). `tasks_span_s` is the time from the "
+            "first task being created to the last one ending; `waiting_s` and "
+            "`running_s` are the time the tasks spent before and in the "
+            "RUNNING state, summed over tasks, as the Braket SDK reported "
+            "them (schema v7 on; empty when RUNNING was not seen for every "
+            "task). For records older than v7 `tasks_span_s` comes from the "
+            "task-details file next to the record, where one was fetched, and "
+            "there is no split. `avail_at_submit` is the device's "
             "`is_available` flag when the run started. `mode` is `train`, or "
             "`forward_only` when the weights were trained on analytic "
             "`default.qubit` and the device only evaluated the test split: "
@@ -323,7 +359,7 @@ def main() -> None:
             "difference between device and analytic ⟨Z⟩ in shot-noise units "
             "(forward-only records from schema v5 on); 1 is sampling error alone.",
             "",
-            _cloud_section(cloud),
+            _cloud_section(cloud, details),
             "",
         ]
 

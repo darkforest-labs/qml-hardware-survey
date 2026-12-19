@@ -54,4 +54,10 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUME
 #   (one task fee) instead of one fee per circuit; the per-circuit figure is
 #   kept as billing.estimated_cost_upper_bound_usd. estimated_tasks is still
 #   the number of circuits.
-RUNRECORD_SCHEMA_VERSION = 6
+# v6 -> v7: additive, with one change of meaning. task_timing holds when the
+#   Braket SDK reported each task as created, RUNNING and ended (timing.py).
+#   On a cloud device quantum.queue_wait_s and quantum.device_runtime_s are
+#   now taken from it, and are null when the RUNNING state was not observed
+#   for every task. In earlier cloud records both are 0.0 and mean "not
+#   measured".
+RUNRECORD_SCHEMA_VERSION = 7

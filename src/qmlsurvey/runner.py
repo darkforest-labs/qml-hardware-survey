@@ -38,6 +38,7 @@ from .baselines import MatchedMLP
 from .catalog import estimate_cost_usd, estimate_task_count
 from .model import HybridModel
 from .tasks import TASKS
+from .timing import timed_braket_tracker
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = REPO_ROOT / "results"
@@ -56,8 +57,13 @@ class TrainStats:
     final_loss: float | None
     epochs: int
     wall_time_s: float
-    queue_wait_s: float = 0.0
-    device_runtime_s: float = 0.0
+    # Time the Braket tasks waited before RUNNING, and spent RUNNING, summed
+    # over tasks (see RunRecord.task_timing). 0.0 on a local simulator. On a
+    # cloud device from schema v7: measured, or None when the RUNNING state
+    # was not observed for every task. Before v7 a cloud record holds 0.0
+    # that means "not measured".
+    queue_wait_s: float | None = 0.0
+    device_runtime_s: float | None = 0.0
     # v2: per-epoch trace. Each entry:
     #   {epoch, loss, train_acc, test_acc, grad_l2, param_l2, wall_s}
     # Empty list on v1 records and on legacy callers.
@@ -142,6 +148,10 @@ class RunRecord:
     # weights), expval_abs_diff_max / _mean, shot_noise_sigma_max,
     # reference_test_acc, prediction_agreement}. {} in train mode.
     forward_only: dict[str, Any] = field(default_factory=dict)
+    # v7 additive. task_timing: when the Braket SDK reported each task as
+    # created, RUNNING and ended (timing.TaskTimeline.summary); {} on a local
+    # simulator. quantum.queue_wait_s and device_runtime_s are taken from it.
+    task_timing: dict[str, Any] = field(default_factory=dict)
     # v6: device_snapshot may hold program_set limits; billing may hold
     # estimated_aws_tasks and estimated_cost_upper_bound_usd; see __init__.py.
     # v5 additive. noise_model: probabilities injected through
@@ -614,9 +624,7 @@ def run(
     bill_tracker = None
     if info.kind in ("cloud_sim", "qpu"):
         try:
-            from braket.tracking import Tracker as BraketTracker
-
-            bill_tracker = BraketTracker()
+            bill_tracker = timed_braket_tracker()
         except Exception:  # noqa: BLE001 — optional dependency.
             bill_tracker = None
     if bill_tracker is not None:
@@ -663,6 +671,23 @@ def run(
             f"Billed   : ${billing['billed_cost_usd']:.4f} vs estimated ${est_cost:.4f} "
             f"(x{billing.get('billed_over_estimated') or 0:.2f})"
         )
+    task_timing: dict[str, Any] = {}
+    if bill_tracker is not None:
+        task_timing = bill_tracker.timeline.summary()
+        # On a cloud device an unobserved wait is unknown, not zero.
+        qstats.queue_wait_s = (task_timing.get("created_to_running_s") or {}).get("sum")
+        qstats.device_runtime_s = (task_timing.get("running_to_ended_s") or {}).get("sum")
+        if task_timing.get("created_to_ended_s"):
+            split = (
+                f"waiting {qstats.queue_wait_s:.1f} s, running {qstats.device_runtime_s:.1f} s"
+                if qstats.queue_wait_s is not None
+                else "RUNNING state not seen for every task, so no split"
+            )
+            print(
+                f"Timing   : {task_timing['n_ended']} task(s), first created to last ended "
+                f"{task_timing['span_s']:.1f} s ({split}; "
+                f"poll gap <= {task_timing['max_poll_gap_s']:.1f} s)"
+            )
     aws_tasks = sum(
         sum((st.get("tasks") or {}).values())
         for st in (billing.get("quantum_tasks_statistics") or {}).values()
@@ -756,6 +781,7 @@ def run(
         run_mode="forward_only" if forward_only else "train",
         forward_only=fwd_block,
         noise_model=noise,
+        task_timing=task_timing,
     )
     out = record.write(out_dir=out_dir or RESULTS_DIR)
     try:

@@ -10,10 +10,10 @@ Three outputs under ``datasets/qml-hardware-survey/data/``:
   ``run_id``, ``model_kind``, ``sample_idx``, ``y_true``, ``y_pred``,
   ``logits``.
 
-This script is **stdlib only** and accepts schema v1 through v6 records.
+This script is **stdlib only** and accepts schema v1 through v7 records.
 v1 records contribute a runs row but emit no epochs/predictions (the newer
 fields default to empty and are simply skipped — the gap stays honest); the
-v3 to v6 ``runs`` columns are null on older records.
+v3 to v7 ``runs`` columns are null on older records.
 """
 
 from __future__ import annotations
@@ -56,6 +56,7 @@ def _flat_run_row(run_id: str, rec: dict[str, Any]) -> dict[str, Any]:
     )
     executions = rec.get("device_executions", {}) or {}
     snap = rec.get("device_snapshot", {}) or {}
+    timing = rec.get("task_timing", {}) or {}
     fwd = rec.get("forward_only", {}) or {}  # v4; {} on a training record
     return {
         "run_id": run_id,
@@ -115,6 +116,13 @@ def _flat_run_row(run_id: str, rec: dict[str, Any]) -> dict[str, Any]:
         "billing_estimated_aws_tasks": billing.get("estimated_aws_tasks"),
         "estimated_cost_upper_bound_usd": billing.get("estimated_cost_upper_bound_usd"),
         "program_set_max_executables": (snap.get("program_set") or {}).get("max_executables"),
+        # v7: Braket task timing as the SDK reported it. quantum_queue_wait_s and
+        # quantum_device_runtime_s are measured from v7 on; in older cloud
+        # records they are 0.0 and mean "not measured".
+        "task_timing_n_tasks": timing.get("n_tasks"),
+        "task_timing_n_running_observed": timing.get("n_running_observed"),
+        "task_timing_span_s": timing.get("span_s"),
+        "task_timing_max_poll_gap_s": timing.get("max_poll_gap_s"),
         "run_mode": rec.get("run_mode", "train"),
         "forward_trained_on": fwd.get("trained_on"),
         "forward_expval_abs_diff_max": fwd.get("expval_abs_diff_max"),

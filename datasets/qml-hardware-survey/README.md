@@ -88,6 +88,17 @@ shots) and the one-fee-per-circuit figure is the upper-bound column. In
 earlier records `estimated_cost_usd` is always one fee per circuit.
 `estimated_tasks` remains the number of circuits in every version.
 
+v7 adds `task_timing_n_tasks`, `task_timing_n_running_observed`,
+`task_timing_span_s` and `task_timing_max_poll_gap_s`, and changes one meaning.
+The runner now records when the Braket SDK reported each task as created,
+RUNNING and ended. From v7, on a cloud device, `quantum_queue_wait_s` is the
+time the tasks spent before the RUNNING state and `quantum_device_runtime_s`
+the time they spent in it, summed over tasks; both are null when RUNNING was
+not observed for every task. In earlier cloud records the two columns are 0.0
+and mean "not measured". `task_timing_span_s` is the time from the first task
+being created to the last one ending, and `task_timing_max_poll_gap_s` is how
+late any of these figures can be.
+
 ## What this dataset is not
 
 * Not an accuracy benchmark. Hybrid models here are tiny (4–12 qubits, 1–8
