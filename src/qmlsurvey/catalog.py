@@ -206,8 +206,9 @@ def estimate_cost_usd(
     as one task for 4 circuits. Pass ``program_set_executables`` (the device's
     limit) only when the caller knows the circuits will be sent as program
     sets; the runner does so for a forward-only batch that fits in a single
-    program set, and nowhere else. The AWS bill itself had not been read when
-    this was written (``docs/integration-notes/rigetti_cepheus.md``).
+    program set, and nowhere else. AWS's billing estimate for the account,
+    read 2026-12-19, rose by exactly this price after each of the two Cepheus
+    calls (``docs/integration-notes/rigetti_cepheus.md``, Spend).
 
     Callers issuing multi-task runs (any batch > 1, any gradient, any epoch
     count) MUST pass the real ``n_tasks``; the default of 1 only covers a single

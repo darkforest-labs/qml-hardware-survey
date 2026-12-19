@@ -62,7 +62,7 @@ same circuit run twice.
 | shots | 400 | 400 requested, 400 successful |
 | cost, Braket SDK Tracker | $0.47 for one task, $1.37 for four (the runner's estimate at the time was the $1.37 upper bound) | **$0.47** (1 task, 400 shots) |
 | cost by AWS's documented price for a program set | one task fee plus shots | **$0.47** |
-| cost on the AWS bill | — | not read yet |
+| charge in AWS's billing estimate for the account (read 2026-12-19, see Spend) | — | **$0.47** |
 | executions counted by `qml.Tracker` | — | none; it records nothing on the program-set path |
 | task created → ended | — | **5 h 31 min** (19,875 s) |
 
@@ -196,9 +196,10 @@ correctly when they read 0.
 1. **A batch goes out as one task.** 4 circuits were submitted as a single
    program-set task of 4 executables and 400 shots, as the offline rehearsal
    predicted. On SV1 and DM1 the same 4 circuits are 4 tasks.
-2. **The charge is $0.47 by AWS's documented price, and the bill has not been
-   read.** One task fee plus 400 shots, which is also what the SDK Tracker
-   reports. From schema v6 the runner prices a forward-only QPU batch that
+2. **The charge is $0.47: one task fee plus 400 shots.** That is AWS's
+   documented price, what the SDK Tracker reports and, read on 2026-12-19,
+   the amount by which AWS's billing estimate rose after the call (see
+   Spend). From schema v6 the runner prices a forward-only QPU batch that
    fits in one program set that way, and refuses to submit if the installed
    plugin would not bundle it. Training runs keep the one-fee-per-circuit
    upper bound.
@@ -272,7 +273,7 @@ patterns, so most circuits ran more than once (up to 8 times).
 | shots | 10,400 | 10,400 requested, 10,400 successful |
 | cost, runner estimate and AWS's documented price | $4.72 | |
 | cost, Braket SDK Tracker | | **$4.72** |
-| cost on the AWS bill | | not read yet |
+| charge in AWS's billing estimate for the account (read 2026-12-19, see Spend) | | **$4.72** |
 | task created → ended | — | **4 min 35 s** (274.5 s) |
 
 The queue was empty at submission. The task was at position 1 for about two
@@ -375,6 +376,36 @@ about training on it.
 - 2026-12-14 forward-only call, 4 inputs × 100 shots: **$0.47**.
 - 2026-12-14 forward-only call, 52 inputs × 200 shots: **$4.72**.
 - Both figures are one task fee plus shots: the Braket SDK Tracker and AWS's
-  documented program-set price agree. The AWS bill has not been read.
+  documented program-set price agree, and so does AWS's billing estimate
+  (below).
 - Phase-3 cumulative: **$5.19** against the $5.00 cap. The second call was
   approved in advance with that total stated.
+
+### Checked against AWS's billing estimate — read 2026-12-19
+
+CloudWatch publishes an account's month-to-date estimated charges per service
+(namespace `AWS/Billing`, metric `EstimatedCharges`, region `us-east-1`, on
+accounts with billing alerts enabled). Reading it costs nothing, unlike the
+Cost Explorer API ($0.01 per request).
+
+```powershell
+aws cloudwatch get-metric-statistics --region us-east-1 --namespace AWS/Billing `
+    --metric-name EstimatedCharges --statistics Maximum --period 3600 `
+    --dimensions Name=ServiceName,Value=AmazonBraket Name=Currency,Value=USD `
+    --start-time 2026-12-14T00:00:00Z --end-time 2026-12-15T06:00:00Z
+```
+
+The Braket series has three steps on 2026-12-14 and no others that day:
+
+| step appears (UTC) | size | this project's calls before it |
+|---|---|---|
+| 04:00 | +$0.03 | SV1 forward-only (2026-12-13 23:42, $0.015) and DM1 forward-only (01:56, $0.015) |
+| 10:00 | +$0.47 | Cepheus, 4 inputs × 100 shots (ended 07:27) |
+| 23:00 | +$4.72 | Cepheus, 52 inputs × 200 shots (ended 18:41) |
+
+With a fee per circuit the last two steps would have been $1.37 and $20.02.
+
+What this is and is not: the series is AWS's own estimate of the charges, per
+service, not per device and not per task, so each step is matched to a call by
+its size and its time. The steps equal the estimates to the cent. The invoice
+for December had not been issued when this was read.
