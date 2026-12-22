@@ -109,6 +109,12 @@ status, in-window flag and queue depth live.
 > `catalog.estimate_cost_usd` keeps the one-fee-per-circuit upper bound for
 > everything else, training included, so the training figures in the table
 > above are still upper bounds. See `docs/integration-notes/rigetti_cepheus.md`.
+>
+> **Update 2026-12-22.** The same two calls on IQM Garnet also went out as
+> one program-set task each, at $0.88 and $15.38 by the SDK's cost tracker,
+> the runner's estimates to the cent. All 52 test predictions matched the
+> exact model, and the expectation values kept 0.83 of their ideal size
+> against 0.57 on Cepheus. See `docs/integration-notes/iqm_garnet.md`.
 
 End-to-end training on hardware at this batch size is not something this
 project will buy under either cost model; see `ROADMAP.md` Phase 4 for the
@@ -220,7 +226,9 @@ one-fee-per-circuit figure moves to the upper-bound field. v7 adds
 `task_timing`: when the Braket SDK reported each task as created, running and
 ended. On a cloud device `quantum.queue_wait_s` and `quantum.device_runtime_s`
 come from it, and are null when the running state was not seen for every
-task. In earlier cloud records both are 0.0, which means "not measured".
+task. In earlier cloud records both are 0.0, which means "not measured". They
+are when the caller saw the task's state change, which lags AWS's own
+timestamps by seconds (`docs/integration-notes/iqm_garnet.md`).
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`

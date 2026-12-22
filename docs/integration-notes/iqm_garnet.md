@@ -1,18 +1,20 @@
-# IQM Garnet — first QPU call
+# IQM Garnet — two QPU calls
 
-One paid call so far, on 2026-12-22: forward-only, 4 parity test inputs at
-100 shots. It is the same call that was first made on Rigetti Cepheus
-(`rigetti_cepheus.md`), repeated on a second vendor's device to see what
-carries over. Read that note first; this one says what was the same and what
-was different.
+Two paid calls, both on 2026-12-22 and both forward-only: 4 parity test
+inputs at 100 shots, then the full test split, 52 inputs at 200 shots. They
+are the two calls first made on Rigetti Cepheus (`rigetti_cepheus.md`),
+repeated on a second vendor's device to see what carries over. Read that note
+first; this one says what was the same and what was different.
 
-In short: nothing in the runner had to change for a new vendor. The batch
-went out as one program-set task with one task fee, the result was back in
-under 7 seconds, and all 4 predictions match the exact model. The expectation
-values kept about 0.79 of their ideal size, against 0.57 on Cepheus, but 4
-inputs at 100 shots cannot tell that apart from the 0.89 the published
-calibration predicts. This was also the first paid task to go through the
-task receipt and the timing fields added on 2026-12-19; both worked.
+In short: nothing in the runner had to change for a new vendor. Each batch
+went out as one program-set task with one task fee, and each result was back
+in under half a minute. All 52 predictions match the exact model (Cepheus: 51
+of 52). The expectation values keep 0.83 of their ideal size, against 0.57 on
+Cepheus, where the published calibration predicts 0.89; the device looks like
+its calibration with gate errors about one and a half times larger. These
+were also the first paid tasks to go through the task receipt and the timing
+fields added on 2026-12-19. Both worked, and the timing showed a limit worth
+knowing: the task state the SDK reports lags AWS's own timestamps.
 
 ## Setup
 
@@ -83,9 +85,9 @@ events, on the local clock:
 | first seen `RUNNING` → ended (`quantum.device_runtime_s`) | 1.2 s |
 | largest gap between two status polls | 1.6 s |
 
-The local span is 2 s longer than AWS's own 4.7 s: it includes the round
-trips to AWS, and each figure can be late by one polling gap. The first
-Cepheus call waited 5 h 31 min for a queue of about 90 tasks; here the
+The local span is 2 s longer than AWS's own 4.7 s. The second call, below,
+shows the reason more clearly: the task state the SDK reports runs behind
+AWS's timestamps. The first Cepheus call waited 5 h 31 min for a queue of about 90 tasks; here the
 queue was empty. One call on each device says nothing about what is typical.
 
 The receipt was opened before the task was created and listed the task as
@@ -159,20 +161,145 @@ published model is small (log-likelihood +3.6 on 400 shots). The two largest
 misses are both on wire 3 (physical qubit 15), whose two `cz` pairs have the
 lowest fidelities of the four.
 
-Two things the model leaves out are visible in the calibration table and
-would both pull values down: readout is not symmetric (a 1 is misread about
-three to six times as often as a 0 on three of the four qubits), and T2 is 8 to 15 µs
-on all four.
+Two things the model leaves out are visible in the calibration table:
+readout is not symmetric (a 1 is misread about three to six times as often as
+a 0 on three of the four qubits), and T2 is 8 to 15 µs on all four. The
+second call has enough shots to test the first of these; it does not explain
+the gap.
 
 The outcome `1111`, which Cepheus returned in 12 to 21 % of shots on inputs
 1 to 3 where the ideal circuit never produces it, appeared once in 300 shots
 here. Whatever caused it on Cepheus is not a property of the circuit.
+
+## Second paid call — 2026-12-22 — the full test split, 52 inputs × 200 shots
+
+Record: `results/phase3/garnet_forward/2026-12-22T06-08-10+00-00_iqm_garnet_parity.json`
+(schema v7), with its `.task_details.json` next to it. Reproduce with:
+
+```powershell
+python -m qmlsurvey.runner --backend iqm_garnet --task parity --shots 200 `
+    --forward-only --max-cost-usd 15.40 `
+    --experiment-group phase3-garnet-forward --out-dir results/phase3/garnet_forward
+```
+
+Before submitting: the device was `ONLINE`, in its window, queue 0; the
+identical command on `braket.local.qubit` executed 52 circuits; and a
+rehearsal with task creation answered locally showed one program set of 52
+programs and 10,400 shots, estimated at $15.38 ($30.68 as separate tasks).
+
+What ran: the same weights, on all 52 test inputs, 18 minutes after the first
+call. They are 14 distinct circuits, so most ran more than once (up to 8
+times).
+
+### Predicted vs submitted vs charged
+
+| quantity | predicted | observed |
+|---|---|---|
+| Braket tasks | 1 | **1** program-set task holding 52 programs / 52 executables |
+| shots | 10,400 | 10,400 requested, 10,400 successful |
+| cost, runner estimate | $15.38 | |
+| cost, Braket SDK Tracker | | **$15.38** |
+| charge in AWS's billing estimate for the account | | not read yet |
+| task created → ended, AWS's timestamps | — | **9.3 s** |
+
+### The wait: two clocks that disagree
+
+| quantity | first call | second call |
+|---|---|---|
+| created → ended, AWS's task timestamps | 4.7 s | 9.3 s |
+| created → `COMPLETED` first seen by the SDK (`task_timing.span_s`) | 6.7 s | 23.5 s |
+| of that, before `RUNNING` was first seen (`quantum.queue_wait_s`) | 5.5 s | 9.9 s |
+| of that, from `RUNNING` to `COMPLETED` (`quantum.device_runtime_s`) | 1.2 s | 13.7 s |
+| largest gap between two status polls | 1.6 s | 1.3 s |
+
+In the second call the SDK went on reporting `RUNNING` for 14 seconds after
+the time AWS gives as the task's end, and first reported `RUNNING` at about
+that time. The polls were at most 1.3 s apart and the two clocks agree on the
+creation time to the second, so this is not a polling or clock artefact: the
+state the API reports runs behind the task's own timestamps.
+
+So the two fields are what the caller saw, not what the device did. The span
+is the honest turnaround: the result could not be fetched before it. The
+split is not a measurement of time on the device, and
+`quantum.device_runtime_s` should not be read as one. For a wait of hours the
+difference is nothing; for a task of seconds it is most of the figure. AWS's
+own timestamps are in the `.task_details.json` file.
+
+### Device vs analytic
+
+208 ⟨Z⟩ values (52 inputs × 4 qubits).
+
+| quantity | Garnet | Cepheus, same call |
+|---|---|---|
+| largest absolute difference | 0.286 | 0.548 |
+| mean absolute difference | 0.102 | 0.249 |
+| difference ÷ shot-noise σ, RMS over the 208 | **3.29** | 8.46 |
+| difference ÷ shot-noise σ, largest | 8.57 | 23.3 |
+| values with the analytic sign | 206 of 208 | 190 of 208 |
+| mean ratio to ideal, the 121 values with \|ideal\| > 0.5 | **0.833** | 0.567 |
+| test accuracy, device / analytic | **1.000** / 1.000 (52 of 52) | 0.981 / 1.000 (51 of 52) |
+| predictions that agree | 52 of 52 | 51 of 52 |
+| logit margin, median (analytic: 4.45) | 3.70 | 2.26 |
+| logit margin, smallest (analytic: 1.60) | 0.86 | negative on one input |
+
+The two values with the wrong sign both have an analytic value of −0.075 and
+came back as 0.01 and 0.00. The ratio 0.833 has a standard error of 0.009
+over the 121 values, so it is distinct from the first call's rough 0.79 only
+in being better measured, and it is clearly below the calibration model's
+0.89. Per wire the ratio is 0.86, 0.87, 0.86 and 0.79; the low one is again
+wire 3, physical qubit 15.
+
+The margins are about 0.85 of the analytic ones, where Cepheus halved them.
+The input with the smallest analytic margin, the one Cepheus got wrong, kept
+a positive margin here.
+
+### What the device ran
+
+The same placement as the first call: physical qubits 14, 9, 10 and 15, the
+same compiled program (69 `prx`, 8 `cz`), and the same published calibration,
+which the device had not updated in between. The compiled program is again
+equivalent to the submitted one and the stored ⟨Z⟩ values again follow from
+the raw counts (same tests).
+
+### Device vs the calibration model
+
+Same model as for the first call. The third column multiplies every gate
+error by 1.5, the best single factor found by
+`analyse_task_details.py --fit-noise-scale`.
+
+| | ideal | calibration model | gate errors × 1.5 | device |
+|---|---|---|---|---|
+| mean ratio to ideal, the 121 values with \|ideal\| > 0.5 | 1 | 0.892 | 0.852 | 0.833 |
+| device − this, ÷ σ, RMS over the 208 values | 3.29 | 1.41 | 1.21 | |
+| mean total variation distance, device vs this | | 0.086 | 0.084 | |
+
+Sampling alone would leave an RMS of 1.0 and a total variation distance of
+0.071. The factor 1.5 raises the log-likelihood of the 10,400 shots by 38.5
+over the published model, so it is real, but it does not close the gap.
+
+Identical circuits agree with each other: their ⟨Z⟩ values scatter around
+the mean of their group with an RMS of 0.96 in σ units, which is sampling
+error.
+
+**Readout does not explain the gap.** IQM publishes two readout errors per
+qubit as well as one readout fidelity, and they do not agree: the fidelities
+of the four qubits are 0.987 to 0.991, but one minus the mean of the two
+errors is 0.976 to 0.985. Replacing the model's symmetric readout flip with
+the two published errors moves the model's ratio from 0.892 to 0.887 and
+does not improve the fit (log-likelihood −1.5). The missing error is in the
+gates or in something the model has no term for, such as dephasing while a
+qubit idles.
 
 ## Spend
 
 | date | call | Braket SDK Tracker | AWS billing estimate |
 |---|---|---|---|
 | 2026-12-22 | 4 inputs × 100 shots, one program-set task | $0.88 | not read yet |
+| 2026-12-22 | 52 inputs × 200 shots, one program-set task | $15.38 | not read yet |
+| | **total on Garnet** | **$16.26** | |
+
+AWS's billing estimate posts a few hours after a task ends
+(`rigetti_cepheus.md`, Spend, describes how to read it for free).
 
 ## Findings
 
@@ -183,25 +310,41 @@ here. Whatever caused it on Cepheus is not a property of the circuit.
 2. **The two analysis scripts did need changes.** They read Rigetti's
    compiled program only. They now also read IQM's: the metadata field, the
    `prx` gate and the measure statement differ.
-3. **One program set is one task fee here too**, by the SDK tracker's count.
-   AWS's billing estimate has not been read yet.
-4. **`queue_wait_s` and `device_runtime_s` are now measured** (5.5 s and
-   1.2 s), from the SDK's task events. They were 0.0 in the Cepheus records.
-5. **The receipt worked on a paid task.** It was written before submission,
-   listed the task at creation, and was used afterwards to fetch the raw
-   result by task name.
-6. **Keep `QMLSURVEY_S3_BUCKET` set.** In a rehearsal without it the Braket
-   SDK asked to create its own default bucket in `eu-north-1` before
-   submitting (`aws-setup.md` §7).
-7. **Calibration at submission is worth keeping.** Garnet had republished
-   its calibration at 02:39 UTC that day, in the gap between its two
-   windows, and a device publishes only its latest figures. The details file
-   for this call holds the copy read 5 seconds before the task was created.
+3. **One program set is one task fee here too**, by the SDK tracker's count,
+   for 4 circuits and for 52. AWS's billing estimate has not been read yet.
+4. **All 52 predictions survive**, with margins at about 0.85 of the exact
+   ones. On Cepheus eight days earlier it was 51 of 52 with margins halved.
+5. **The expectation values keep 0.83 of their ideal size**, where the
+   published calibration predicts 0.89 and Cepheus gave 0.57. One uniform
+   factor of 1.5 on the gate errors is the best single correction, and it
+   leaves a remainder. On Cepheus the factor was 2.
+6. **The oddity of the first Cepheus call did not appear.** Garnet returned
+   `1111` once in 300 shots on the three inputs where Cepheus returned it in
+   12 to 21 %.
+7. **Within a task the device is repeatable** to sampling error, as Cepheus
+   was.
+8. **`queue_wait_s` and `device_runtime_s` are filled, and are not what
+   their names suggest for a short task.** They are the times at which the
+   SDK saw the task's state change, and that state lags AWS's timestamps: 14
+   seconds in the second call. Use `task_timing.span_s` as the turnaround and
+   the details file for AWS's own times.
+9. **The receipt worked on paid tasks.** It was written before submission,
+   listed the task at creation, and was used afterwards to fetch each raw
+   result by task name instead of by "the latest task on this device".
+10. **Keep `QMLSURVEY_S3_BUCKET` set.** In a rehearsal without it the Braket
+    SDK asked to create its own default bucket in `eu-north-1` before
+    submitting (`aws-setup.md` §7).
+11. **Calibration at submission is worth keeping.** Garnet had republished
+    its calibration at 02:39 UTC that day, in the gap between its two
+    windows, and a device publishes only its latest figures. The details
+    files hold the copy read a few seconds before each task was created.
+
+What this does *not* say: which device is better. Each was measured on one
+day, on one placement of four qubits, with one small circuit; Cepheus's two
+calls were on different qubits and Garnet's on the same four. It also says
+nothing about training on either device: both calls are forward passes with
+weights trained on a simulator.
 
 ## Open
 
-- The full test split, 52 inputs × 200 shots ($15.38), the shape of the
-  second Cepheus call. Only that can say whether 0.79 is really different
-  from the calibration model's 0.89, and whether the classifier keeps its
-  accuracy.
-- Reading the charge from AWS's billing estimate.
+- Reading the two charges from AWS's billing estimate.

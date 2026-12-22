@@ -12,12 +12,18 @@ What the figures are:
 * "Running" is the service's RUNNING state. For a QPU that includes whatever
   the provider does between taking the task off the queue and returning the
   result, not only the shots.
-* A state is first seen at the first poll after it began, so each figure can
-  be late by up to the largest gap between two polls. The summary reports
-  that gap.
+* A state is first seen at the first poll after the API began to report it,
+  so each figure is late by up to the largest gap between two polls. The
+  summary reports that gap. The API's own lag, below, comes on top.
 * A task that goes from QUEUED to COMPLETED between two polls never shows a
   RUNNING state. Then only created-to-ended is known and the split is left
   empty instead of being guessed.
+* The state the API reports lags the task's own timestamps. On IQM Garnet,
+  2026-12-22, a task whose AWS metadata says it ended 9.3 s after creation
+  was reported RUNNING from 9.9 s and COMPLETED at 23.5 s, with polls at most
+  1.3 s apart. So the span is the turnaround the caller got, which is what it
+  is for, and the split is when the caller saw the state change, not how long
+  the device worked. For a wait of hours the difference does not matter.
 
 Task identifiers are keys in memory only. They never appear in the summary:
 a task ARN contains the AWS account id.

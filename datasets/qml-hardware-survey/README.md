@@ -96,8 +96,10 @@ time the tasks spent before the RUNNING state and `quantum_device_runtime_s`
 the time they spent in it, summed over tasks; both are null when RUNNING was
 not observed for every task. In earlier cloud records the two columns are 0.0
 and mean "not measured". `task_timing_span_s` is the time from the first task
-being created to the last one ending, and `task_timing_max_poll_gap_s` is how
-late any of these figures can be.
+being created to the last one ending, and `task_timing_max_poll_gap_s` is the
+largest gap between two reads of the task's state.
+The wait and running figures are when the caller saw the task's state change; that
+state lags AWS's own timestamps by seconds, so for a short task use the span.
 
 ## What this dataset is not
 
