@@ -4,7 +4,7 @@ A RunRecord keeps the per-qubit expectation values. This keeps what they were
 computed from, so the run can be re-analysed without AWS access: the counts of
 every executable, the program that was submitted, the native program the
 device compiled it to, the task's timing, and the published calibration of
-the physical qubits it ran on.
+the physical qubits it ran on. Rigetti and IQM results are understood.
 
 Read-only and free (one task lookup, one result download, one device lookup).
 Nothing written here identifies the account: no task ARN, no bucket name.
@@ -65,20 +65,58 @@ def _find_task_arn(
     return max(found, key=lambda t: t["createdAt"])["quantumTaskArn"]
 
 
-def _calibration(device, physical: list[int], pairs: list[tuple[int, int]]) -> dict[str, Any]:
-    """Published fidelities for the qubits and pairs used, as of now."""
+def _compiled_program(meta) -> str | None:
+    """The native program the provider ran, whichever provider it was."""
+    for name in ("rigettiMetadata", "iqmMetadata"):
+        provider = getattr(meta, name, None) if meta else None
+        program = getattr(provider, "compiledProgram", None)
+        if program:
+            return program
+    return None
+
+
+def _published_calibration(device, manifest: Path | None) -> tuple[dict, str, str, str]:
+    """(standardized section, when it was read, when the device updated it, which copy).
+
+    The receipt holds what the device published just before the task was
+    submitted. That is the copy to use: the device replaces its calibration
+    without keeping the old one. Without a receipt the device is read now.
+    """
+    if manifest is not None:
+        snap = json.loads(manifest.read_text(encoding="utf-8")).get("device") or {}
+        std = (snap.get("calibration") or {}).get("standardized")
+        if std:
+            return (
+                std,
+                str(snap.get("read_utc", "")),
+                str(snap.get("properties_updated_utc", "")),
+                "at submission, from the run's receipt",
+            )
     std = getattr(device.properties, "standardized", None)
-    if std is None:
+    return (
+        std.dict() if std is not None else {},
+        _iso(dt.datetime.now(dt.timezone.utc)),
+        str(getattr(device.properties.service, "updatedAt", "")),
+        "after the run, from the device",
+    )
+
+
+def _calibration(
+    published: tuple[dict, str, str, str], physical: list[int], pairs: list[tuple[int, int]]
+) -> dict[str, Any]:
+    """Published fidelities for the qubits and pairs used."""
+    std, read_utc, updated_utc, read_when = published
+    if not std:
         return {}
-    std = std.dict()
     one, two = std.get("oneQubitProperties") or {}, std.get("twoQubitProperties") or {}
 
     def fid(entries: list[dict], kind: str) -> float | None:
         return next((f["fidelity"] for f in entries if f["fidelityType"]["name"] == kind), None)
 
     out: dict[str, Any] = {
-        "fetched_utc": _iso(dt.datetime.now(dt.timezone.utc)),
-        "properties_updated_utc": str(getattr(device.properties.service, "updatedAt", "")),
+        "fetched_utc": read_utc,
+        "read_when": read_when,
+        "properties_updated_utc": updated_utc,
         "qubits": {},
         "pairs": {},
     }
@@ -95,6 +133,11 @@ def _calibration(device, physical: list[int], pairs: list[tuple[int, int]]) -> d
             ),
             "readout": fid(p["oneQubitFidelity"], "READOUT"),
         }
+        # Published by IQM, not by Rigetti: the two readout errors separately.
+        for kind in ("READOUT_ERROR_0_TO_1", "READOUT_ERROR_1_TO_0"):
+            value = fid(p["oneQubitFidelity"], kind)
+            if value is not None:
+                out["qubits"][str(q)][kind.lower()] = value
     for a, b in pairs:
         key = next((k for k in (f"{a}-{b}", f"{b}-{a}") if k in two), None)
         if key:
@@ -148,9 +191,7 @@ def main() -> None:
     executables, compiled = [], []
     for i, entry in enumerate(result.entries):
         ex = entry.entries[0]
-        meta = entry.additional_metadata
-        rigetti = getattr(meta, "rigettiMetadata", None) if meta else None
-        compiled.append(getattr(rigetti, "compiledProgram", None))
+        compiled.append(_compiled_program(entry.additional_metadata))
         executables.append(
             {
                 "index": i,
@@ -161,13 +202,16 @@ def main() -> None:
             }
         )
     program = compiled[0] or ""
-    # `c[i] = measure $q`: logical wire i was read from physical qubit q.
-    wires = {int(i): int(q) for i, q in re.findall(r"c\[(\d+)\]\s*=\s*measure\s*\$(\d+)", program)}
+    # `c[i] = measure $q` (Rigetti) or `b[i] = measure $q` (IQM): logical wire
+    # i was read from physical qubit q.
+    wires = {int(i): int(q) for i, q in re.findall(r"\w+\[(\d+)\]\s*=\s*measure\s*\$(\d+)", program)}
     pair_counts = collections.Counter(
         tuple(sorted((int(a), int(b))))
         for a, b in re.findall(r"^\s*cz\s*\$(\d+)\s*,\s*\$(\d+)", program, flags=re.M)
     )
-    gate_counts = collections.Counter(re.findall(r"^\s*(rx|rz|cz|iswap|xy)\b", program, flags=re.M))
+    gate_counts = collections.Counter(
+        re.findall(r"^\s*(rx|rz|prx|cz|iswap|xy)\b", program, flags=re.M)
+    )
 
     details: dict[str, Any] = {
         "kind": DETAILS_KIND,
@@ -197,7 +241,9 @@ def main() -> None:
     }
     if wires:
         device = AwsDevice(info.arn, aws_session=session)
-        details["calibration"] = _calibration(device, sorted(wires.values()), sorted(pair_counts))
+        details["calibration"] = _calibration(
+            _published_calibration(device, args.manifest), sorted(wires.values()), sorted(pair_counts)
+        )
     if args.queue_csv:
         with args.queue_csv.open(encoding="utf-8") as f:
             details["queue_observations"] = list(csv.DictReader(f))

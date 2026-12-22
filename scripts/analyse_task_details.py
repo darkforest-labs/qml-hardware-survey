@@ -14,12 +14,13 @@ and compares all three with the counts the device returned.
     python scripts/analyse_task_details.py results/phase3/cepheus_forward/<record>.task_details.json
 
 The calibration noise model is deliberately simple: depolarizing
-`3/2 (1 - F)` after every `rx` pulse with F the qubit's simultaneous
-randomized-benchmarking fidelity, two-qubit depolarizing `5/4 (1 - F)` after
-every `cz` with F the pair's CZ fidelity, a bit flip `1 - F` before readout
-with F the qubit's readout fidelity, and nothing on `rz`. RB fidelity is
-quoted per Clifford, about two pulses, so charging it per pulse overstates
-one-qubit error. There is no crosstalk, leakage or idle decoherence.
+`3/2 (1 - F)` after every `rx` pulse (Rigetti) or `prx` pulse (IQM) with F the
+qubit's simultaneous randomized-benchmarking fidelity, two-qubit depolarizing
+`5/4 (1 - F)` after every `cz` with F the pair's CZ fidelity, a bit flip
+`1 - F` before readout with F the qubit's readout fidelity, and nothing on
+`rz`. RB fidelity is quoted per Clifford, about two pulses, so charging it per
+pulse overstates one-qubit error. There is no crosstalk, leakage or idle
+decoherence, and readout is treated as symmetric.
 
 `--scan-coherent-errors` adds one coherent error at a time to that model and
 fits its size to the counts: a conditional-phase error on one `cz` pair, or a
@@ -139,6 +140,18 @@ def compiled_circuit(
             if noise and m.group(1) == "rx":
                 circuit.depolarizing(w, noise["depolarizing_per_rx"][w])
             continue
+        # IQM's native one-qubit gate: a rotation by theta about an axis in
+        # the equatorial plane at angle phi, prx(theta, phi) = rz(phi) rx(theta) rz(-phi).
+        m = re.fullmatch(r"prx\(([^,]+),\s*([^,]+)\) \$(\d+)", line)
+        if m:
+            w = wire_of[int(m.group(3))]
+            theta, phi = _angle(m.group(1), inputs), _angle(m.group(2), inputs)
+            circuit.rz(w, -phi)
+            circuit.rx(w, theta)
+            circuit.rz(w, phi)
+            if noise:
+                circuit.depolarizing(w, noise["depolarizing_per_rx"][w])
+            continue
         m = re.fullmatch(r"cz \$(\d+),\s*\$(\d+)", line)
         if m:
             a, b = wire_of[int(m.group(1))], wire_of[int(m.group(2))]
@@ -153,7 +166,7 @@ def compiled_circuit(
             if local_phase_error and local_phase_error[0] in (a, b):
                 circuit.rz(local_phase_error[0], local_phase_error[1])
             continue
-        m = re.fullmatch(r"c\[(\d+)\] = measure \$(\d+)", line)
+        m = re.fullmatch(r"\w+\[(\d+)\] = measure \$(\d+)", line)
         if m:
             if wire_of[int(m.group(2))] != int(m.group(1)):
                 raise ValueError(f"Measure statement disagrees with the wire map: {line!r}")
