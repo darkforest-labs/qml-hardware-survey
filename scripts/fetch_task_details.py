@@ -34,6 +34,7 @@ from typing import Any
 from qmlsurvey.backends import describe
 
 DETAILS_KIND = "braket_task_details"
+DETAILS_SET_KIND = "braket_task_details_set"  # several tasks of one run, e.g. a gradient
 DETAILS_VERSION = 1
 
 
@@ -161,26 +162,14 @@ def _calibration(
     return out
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--backend", required=True, help="Catalog name of the QPU, e.g. rigetti_cepheus.")
-    p.add_argument("--record", required=True, type=Path, help="The RunRecord this task belongs to.")
-    p.add_argument("--created-utc", default=None, help="Prefix of the task's creation time, to pick one.")
-    p.add_argument(
-        "--manifest", type=Path, default=None,
-        help="The receipt the runner wrote for this run; its one task is the task read.",
-    )
-    p.add_argument("--queue-csv", type=Path, default=None, help="Optional queue samples to embed.")
-    args = p.parse_args()
+def _read_task(client, session, arn: str) -> tuple[dict[str, Any], dict[int, int], collections.Counter]:
+    """One completed program-set task: what was sent, what ran, what came back.
 
-    import boto3
-    from braket.aws import AwsDevice, AwsQuantumTask, AwsSession
+    Returns the block that is stored, the wire -> physical qubit map and the
+    number of two-qubit gates per physical pair.
+    """
+    from braket.aws import AwsQuantumTask
 
-    info = describe(args.backend)
-    region = info.arn.split(":")[3]
-    session = AwsSession(boto_session=boto3.Session(region_name=region))
-    client = boto3.client("braket", region_name=region)
-    arn = _find_task_arn(client, info.arn, args.created_utc, args.manifest)
     md = client.get_quantum_task(quantumTaskArn=arn)
     if md["status"] != "COMPLETED":
         raise SystemExit(f"Task is {md['status']}, not COMPLETED.")
@@ -212,14 +201,7 @@ def main() -> None:
     gate_counts = collections.Counter(
         re.findall(r"^\s*(rx|rz|prx|cz|iswap|xy)\b", program, flags=re.M)
     )
-
-    details: dict[str, Any] = {
-        "kind": DETAILS_KIND,
-        "details_version": DETAILS_VERSION,
-        "run_record": args.record.name,
-        "backend": args.backend,
-        "device_arn": info.arn,
-        "fetched_utc": _iso(dt.datetime.now(dt.timezone.utc)),
+    block: dict[str, Any] = {
         "task": {
             "status": md["status"],
             "action_type": md["actionMetadata"].get("actionType"),
@@ -239,10 +221,69 @@ def main() -> None:
         "native_gate_counts": dict(gate_counts),
         "two_qubit_gates_per_pair": {f"{a}-{b}": n for (a, b), n in sorted(pair_counts.items())},
     }
+    return block, wires, pair_counts
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--backend", required=True, help="Catalog name of the QPU, e.g. rigetti_cepheus.")
+    p.add_argument("--record", required=True, type=Path, help="The record this task belongs to.")
+    p.add_argument("--created-utc", default=None, help="Prefix of the task's creation time, to pick one.")
+    p.add_argument(
+        "--manifest", type=Path, default=None,
+        help="The receipt the runner wrote for this run; its one task is the task read.",
+    )
+    p.add_argument(
+        "--all-tasks", action="store_true",
+        help="With --manifest: read every task the receipt lists, in the order they were "
+        "created, into one <record>.tasks.json file. For a gradient, which is two tasks.",
+    )
+    p.add_argument("--queue-csv", type=Path, default=None, help="Optional queue samples to embed.")
+    args = p.parse_args()
+
+    import boto3
+    from braket.aws import AwsDevice, AwsSession
+
+    info = describe(args.backend)
+    region = info.arn.split(":")[3]
+    session = AwsSession(boto_session=boto3.Session(region_name=region))
+    client = boto3.client("braket", region_name=region)
+    header: dict[str, Any] = {
+        "run_record": args.record.name,
+        "backend": args.backend,
+        "device_arn": info.arn,
+        "fetched_utc": _iso(dt.datetime.now(dt.timezone.utc)),
+    }
+    if args.all_tasks:
+        if args.manifest is None:
+            raise SystemExit("--all-tasks needs --manifest: the receipt is what lists the tasks.")
+        receipt = json.loads(args.manifest.read_text(encoding="utf-8"))
+        arns, labels = receipt.get("task_arns") or [], receipt.get("labels") or []
+        if not arns:
+            raise SystemExit("The receipt lists no tasks.")
+        blocks, wires, pair_counts = [], {}, collections.Counter()
+        for arn in arns:
+            block, w, pairs = _read_task(client, session, arn)
+            blocks.append(block)
+            wires.update(w)
+            pair_counts.update(pairs)
+        details: dict[str, Any] = {
+            "kind": DETAILS_SET_KIND,
+            "details_version": DETAILS_VERSION,
+            **header,
+            "receipt_label": labels[0] if labels else None,
+            "tasks": blocks,
+        }
+        out = args.record.with_name(args.record.stem + ".tasks.json")
+    else:
+        arn = _find_task_arn(client, info.arn, args.created_utc, args.manifest)
+        block, wires, pair_counts = _read_task(client, session, arn)
+        details = {"kind": DETAILS_KIND, "details_version": DETAILS_VERSION, **header, **block}
+        out = args.record.with_name(args.record.stem + ".task_details.json")
     if wires:
         device = AwsDevice(info.arn, aws_session=session)
         details["calibration"] = _calibration(
-            _published_calibration(device, args.manifest), sorted(wires.values()), sorted(pair_counts)
+            _published_calibration(device, args.manifest), sorted(set(wires.values())), sorted(pair_counts)
         )
     if args.queue_csv:
         with args.queue_csv.open(encoding="utf-8") as f:
@@ -251,15 +292,15 @@ def main() -> None:
     text = json.dumps(details, indent=1)
     if re.search(r"(?<!\d)\d{12}(?!\d)|s3://|quantum-task/", text):
         raise SystemExit("Refusing to write: the output looks like it contains an account identifier.")
-    out = args.record.with_name(args.record.stem + ".task_details.json")
     out.write_text(text + "\n", encoding="utf-8")
     print(f"Wrote {out}")
-    print(
-        f"  {len(executables)} executables, {md['shots']} shots, "
-        f"created {details['task']['created_utc']}, ended {details['task']['ended_utc']}"
-    )
-    print(f"  wires -> physical qubits: {details['physical_qubit_of_wire']}")
-    print(f"  native gates: {details['native_gate_counts']}")
+    for block in details.get("tasks") or [details]:
+        print(
+            f"  {len(block['executables'])} executables, {block['task']['shots_requested']} shots, "
+            f"created {block['task']['created_utc']}, ended {block['task']['ended_utc']}"
+        )
+        print(f"  wires -> physical qubits: {block['physical_qubit_of_wire']}")
+        print(f"  native gates: {block['native_gate_counts']}")
 
 
 if __name__ == "__main__":
