@@ -45,6 +45,21 @@ def test_schema_version_pinned():
     assert RUNRECORD_SCHEMA_VERSION == 7
 
 
+def test_dataset_builder_takes_only_run_records():
+    """The Phase-1 sweep summaries carry a schema_version but are not runs;
+    gradient records and raw task data are not runs either."""
+    path = Path(__file__).resolve().parents[1] / "scripts" / "build_hf_dataset.py"
+    spec = importlib.util.spec_from_file_location("build_hf_dataset", path)
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    records = list(builder._iter_records())
+    assert records, "expected the committed RunRecords"
+    for run_id, rec in records:
+        assert rec.get("backend") and "quantum" in rec, run_id
+        assert rec.get("kind") is None, run_id
+    assert not any("shot_noise" in run_id or run_id == "summary" for run_id, _ in records)
+
+
 def test_rollup_accepts_the_current_schema():
     """A schema bump that the rollup does not know sends new records to its
     'other' bucket instead of their table (happened on the v4 bump)."""

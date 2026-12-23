@@ -251,6 +251,75 @@ def _trainability_section(summary: dict) -> str:
     return head + _md_table(headers, rows)
 
 
+_KIND_ORDER = {"local_sim": 0, "cloud_sim": 1, "qpu": 2}
+
+
+def _overview_section(records: list[dict], details: dict[str, dict] | None = None) -> str:
+    """One row per (backend, task, mode): the record with the most test inputs,
+    and of those the latest."""
+    details = details or {}
+    chosen: dict[tuple, tuple] = {}
+    for r in records:
+        key = (r.get("backend"), r.get("task"), r.get("run_mode") or "train")
+        rank = (r.get("n_test") or 0, r.get("timestamp_utc") or "")
+        if key not in chosen or rank > chosen[key][0]:
+            chosen[key] = (rank, r)
+    picked = sorted(
+        (r for _, r in chosen.values()),
+        key=lambda r: (
+            _KIND_ORDER.get(r.get("backend_kind"), 9),
+            str(r.get("backend")),
+            str(r.get("task")),
+            str(r.get("run_mode") or "train"),
+        ),
+    )
+    headers = [
+        "backend",
+        "kind",
+        "task",
+        "mode",
+        "n_train/n_test",
+        "shots",
+        "q_test_acc",
+        "cls_test_acc",
+        "q_params",
+        "cls_params",
+        "q_wall_s",
+        "turnaround_s",
+        "billed_usd",
+        "date_utc",
+    ]
+    rows = []
+    for r in picked:
+        q = r.get("quantum", {}) or {}
+        c = r.get("classical_baseline", {}) or {}
+        paid = r.get("backend_kind") in ("cloud_sim", "qpu")
+        span = _task_times(r, details)[0] if paid else None
+        # Records older than schema v3 do not store the split sizes; the number
+        # of test inputs is the number of stored predictions.
+        stored = ((r.get("predictions") or {}).get("quantum") or {}).get("y_true")
+        n_test_stored = len(stored) if stored else None
+        rows.append(
+            [
+                str(r.get("backend", "—")),
+                str(r.get("backend_kind", "—")),
+                str(r.get("task", "—")),
+                str(r.get("run_mode") or "train"),
+                f"{_fmt(r.get('n_train'))}/{_fmt(r.get('n_test') or n_test_stored)}",
+                _fmt(r.get("shots")) if r.get("shots") is not None else "analytic",
+                _fmt(q.get("final_test_acc"), "acc"),
+                _fmt(c.get("final_test_acc"), "acc"),
+                _fmt(r.get("quantum_total_params")),
+                _fmt(r.get("classical_total_params")),
+                _fmt(q.get("wall_time_s"), "wall"),
+                _fmt(span, "wall"),
+                _fmt((r.get("billing") or {}).get("billed_cost_usd"), "acc") if paid else "free",
+                str(r.get("timestamp_utc", "—"))[:10],
+            ]
+        )
+    return _md_table(headers, rows)
+
+
 def _gradient_section(records: list[dict]) -> str:
     """One row per hardware or simulator gradient (qmlsurvey.gradient)."""
     header = (
@@ -344,6 +413,32 @@ def main() -> None:
         "the script after adding new results.",
         "",
     ]
+
+    runs = phase0 + cross_sim + cloud
+    if runs:
+        lines += [
+            "## Overview — one row per backend, task and mode",
+            "",
+            "Of the records for one backend, task and mode, the one with the most test "
+            "inputs, and of those the latest; every record is in the sections below. "
+            "`mode` is `train` when the model was trained on the backend, and "
+            "`forward_only` when the weights were trained on analytic `default.qubit` and "
+            "the backend only evaluated test inputs with them. `q_test_acc` is the hybrid "
+            "model's test accuracy as that backend returned it and `cls_test_acc` the "
+            "same-size classical network's on the same test inputs; `q_params` and "
+            "`cls_params` are their trainable parameter counts. A row with a handful of "
+            "test inputs was run to check task counts and cost, and says nothing about "
+            "accuracy. One seed, one run per row. `q_wall_s` is the wall time of the "
+            "quantum part as the runner measured it: the training for `train`, the "
+            "submission, the wait and the forward pass for `forward_only`. "
+            "`turnaround_s` is the time from the first Braket task being created to the "
+            "last one ending (empty where it was not recorded). `billed_usd` is the Braket "
+            "SDK tracker's figure. Rows are in the order local simulators, cloud "
+            "simulators, QPUs.",
+            "",
+            _overview_section(runs, details),
+            "",
+        ]
 
     if phase0:
         lines += ["## Phase 0 — reference runs", "", _cross_sim_section(phase0), ""]

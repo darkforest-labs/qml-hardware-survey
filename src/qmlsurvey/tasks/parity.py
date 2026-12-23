@@ -1,4 +1,9 @@
-"""n-bit parity. Deterministic, classical baseline (1-layer linear) cannot solve it."""
+"""n-bit parity. Deterministic; a linear classifier cannot solve it.
+
+The 256 samples are random draws of the 16 possible 4-bit inputs, so the
+train and test splits share inputs: test accuracy here measures fitting the
+truth table, not generalisation.
+"""
 from __future__ import annotations
 
 import numpy as np

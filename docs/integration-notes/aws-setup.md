@@ -10,8 +10,8 @@
 - **Cloud simulators** (`sv1`, `dm1`): \$0.075 / minute with a **3 s minimum
   per task** (observed on both paid SV1 calls; an earlier draft of this note
   said 15 s, which was wrong). There is **no** per-task fee on cloud sims.
-- **Phase-2 cap**: \$1 cumulative across all calls. Spent so far: \$0.4575
-  (running tally in `sv1.md`).
+- **Phase-2 cap**: \$1 cumulative across all calls. Spent: \$0.4875, final
+  (tally in `sv1.md`).
 - Cost is `N_tasks × $0.00375` for these tiny circuits: the 3 s floor
   dominates. `qmlsurvey.catalog.estimate_task_count` predicts `N_tasks` for a
   training run and `estimate_cost_usd(..., n_tasks=...)` prices it; the runner

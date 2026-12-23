@@ -4,7 +4,6 @@ pretty_name: QML Hardware Survey
 tags:
   - quantum-machine-learning
   - hybrid-models
-  - benchmarks
   - pennylane
   - braket
 task_categories:
@@ -23,11 +22,14 @@ configs:
 
 # QML Hardware Survey
 
-A capability-probe dataset comparing small hybrid quantum-classical models to
-parameter-matched classical MLPs across simulators and (eventually) cloud
-quantum hardware. Each row is one training run captured by the
-[`qml-hardware-survey`](https://github.com/bshepp/qml-hardware-survey)
-project.
+A capability-probe dataset: one small hybrid quantum-classical model next to a
+classical MLP of about the same parameter count, across three local simulators, two cloud
+simulators and two cloud QPUs (Rigetti Cepheus-1-108Q and IQM Garnet). Each
+row of `runs` is one run recorded by the
+[`qml-hardware-survey`](https://github.com/darkforest-labs/qml-hardware-survey)
+project: 19 runs at its `v0.1.0`. On the QPUs and cloud simulators a run is a
+forward pass of weights trained on a simulator, except one two-input training
+run on SV1. The project's findings are in `docs/findings.md` there.
 
 This is a **hoarder-style** dataset: every run keeps full hyperparameters,
 per-epoch loss/accuracy/grad-norm trace, test-set predictions, circuit
@@ -50,10 +52,10 @@ Join everything on `run_id` (plus `model_kind` for the long splits).
 ## Schema versioning
 
 The upstream `RunRecord` schema is pinned via
-`qmlsurvey.RUNRECORD_SCHEMA_VERSION`. Records currently live at v1
-(Phase 0), v2 (Phase 1) and v3 (Phase 2 onward). v1 records contribute a
-row to `runs` but emit no rows to `epochs` / `predictions` — those fields
-didn't exist yet. The gap is intentional and visible.
+`qmlsurvey.RUNRECORD_SCHEMA_VERSION`. The stored records are at v2 to v7:
+the simulator runs of Phases 0 and 1 at v2 and v5, the paid runs at v3 to
+v7. The builder also accepts v1; such a record would contribute a row to
+`runs` and none to `epochs` / `predictions`, whose fields did not exist yet.
 
 v3 is additive and fills these `runs` columns (null on older records):
 `n_train`, `n_test`, `estimated_tasks`, `executed_tasks`,
@@ -103,23 +105,31 @@ state lags AWS's own timestamps by seconds, so for a short task use the span.
 
 ## What this dataset is not
 
-* Not an accuracy benchmark. Hybrid models here are tiny (4–12 qubits, 1–8
-  layers) and toy tasks (parity, two-moons, MNIST-PCA-3) are picked for
-  diagnosability, not for headline numbers.
-* Not a barren-plateau dataset by itself, but the trainability sweep + the
-  per-epoch `grad_l2` trace make it usable as input to one.
-* Not a hardware leaderboard. Cloud QPU runs (when present) are single-seed
-  capability probes, not statistically powered comparisons.
+* Not an accuracy benchmark. The hybrid model is tiny (4 qubits, 2 layers in
+  every run) and the toy tasks (parity, two-moons, MNIST 0-vs-1 reduced to 4
+  features) are picked for diagnosability, not for headline numbers. The
+  parity data has 16 distinct inputs, so its train and test splits share
+  inputs.
+* Not a barren-plateau dataset. The per-epoch `grad_l2` trace is here; the
+  trainability sweep over circuit sizes is in the repository
+  (`results/phase1/trainability/`), not in these splits.
+* Not a hardware leaderboard. The QPU runs are single-seed forward passes of
+  simulator-trained weights, one or two per device, not statistically powered
+  comparisons.
+* Not everything the project recorded. The two single-gradient records and
+  the raw task data of the hardware runs (counts, compiled circuits,
+  calibration) are in the repository, under `results/phase4/` and next to
+  each hardware record.
 
 ## License
 
-Released under [CC-BY-4.0](LICENSE). Cite as:
+Released under CC-BY-4.0. Cite as:
 
 ```
 @misc{qml-hardware-survey,
-  author = {Sheppard, Brandon},
+  author = {Sheppard, Brian},
   title  = {QML Hardware Survey},
   year   = {2026},
-  url    = {https://github.com/bshepp/qml-hardware-survey}
+  url    = {https://github.com/darkforest-labs/qml-hardware-survey}
 }
 ```

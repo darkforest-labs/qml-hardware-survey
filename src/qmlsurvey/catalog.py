@@ -22,7 +22,9 @@ Notable changes since the 2026-10 snapshot:
     over ten weeks, which is why they are fetched live and never copied here.
   - Every in-catalog QPU still advertises the program-set action
     (``maximumExecutables=100``); SV1 and DM1 still do not. The pricing page
-    does not say how a program set is billed.
+    does not say how a program set is billed. (The developer guide does: one
+    task fee per program set plus shots. The charges of 2026-12-14 and
+    2026-12-22 on Cepheus and Garnet agree with it.)
 Notable changes since the 2026-06 snapshot:
   - TN1 (tensor-network simulator) is RETIRED in every region; dropped.
   - Cepheus-1-108Q reports ``qubitCount=107`` via the API (108 nominal).

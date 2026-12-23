@@ -47,8 +47,9 @@ refresh; also run on Python 3.10 with `pennylane==0.42.3`,
 6. **Plugin 1.36 is a different kind of device.** `qml.device("braket.local.qubit")`
    returns PennyLane's `LegacyDeviceFacade` around the plugin's device on
    1.35.2, and a `BraketLocalQubitDevice` that subclasses PennyLane's `Device`
-   directly on 1.36.1.post0. The local counts above did not change, but both
-   billed SV1 runs were made on 1.35.2 and nothing has been billed on 1.36.
+   directly on 1.36.1.post0. The local counts above did not change, but the
+   SV1 runs billed since October were made on 1.35.2 (the June call on
+   1.33.7, `sv1.md`) and nothing has been billed on 1.36.
    `pyproject.toml` only sets a floor (`>=1.30`), so a fresh install on
    Python 3.11 or later gets 1.36 (CI did on 3.11–3.13; Python 3.10 resolves
    to 1.33.7). Before a paid call, check which one is installed.

@@ -95,12 +95,12 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` ski
 
 **Goal:** produce the artifact a stranger would actually read.
 
-- [ ] `results/SUMMARY.md` regenerated from all `RunRecord` JSONs, with one row per (backend, task) showing: quantum acc, classical-matched acc, params, shots, wall time, queue time, billed cost.
-- [ ] `docs/findings.md`: **what we learned about integration**, written as what was done and observed, not interpretation. Defensible-claim examples: "Adding a Braket cloud-sim backend required N lines of code and one IAM policy change." "Wall-clock per epoch on Rigetti Cepheus-1-108Q at 200 shots was X seconds, of which Y was queue time." "On parity at this scale, the classical baseline matches or exceeds quantum across all backends tested."
-- [ ] What this is **not**: a benchmark paper, a claim about QML performance trends, or anything generalizable beyond "a small hybrid model on these QPUs as of \[date]."
-- [ ] Tag a `v0.1.0` release pinning the schema and result set.
+- [x] `results/SUMMARY.md` regenerated from all `RunRecord` JSONs, with one row per (backend, task) showing: quantum acc, classical-matched acc, params, shots, wall time, queue time, billed cost. *(2026-12-23: the summary opens with that table, one row per backend, task and mode. The time column is the turnaround from the first task being created to the last one ending, because the waiting and running split is not reliable for short tasks.)*
+- [x] `docs/findings.md`: **what we learned about integration**, written as what was done and observed, not interpretation. Defensible-claim examples: "Adding a Braket cloud-sim backend required N lines of code and one IAM policy change." "Wall-clock per epoch on Rigetti Cepheus-1-108Q at 200 shots was X seconds, of which Y was queue time." "On parity at this scale, the classical baseline matches or exceeds quantum across all backends tested." *(Written 2026-12-23. Of the three example claims: the code and setup a backend took are in its section 1; no epoch was run on a QPU, so there is no wall-clock per epoch on hardware, and the turnaround of each call is reported instead; and on parity the classical baseline did not match the hybrid model at 30 epochs (0.673 against 1.000), which section 5 reports together with what longer training does to it.)*
+- [x] What this is **not**: a benchmark paper, a claim about QML performance trends, or anything generalizable beyond "a small hybrid model on these QPUs as of \[date]." *(Its own section in `docs/findings.md`.)*
+- [x] Tag a `v0.1.0` release pinning the schema and result set. *(Tagged 2026-12-23: RunRecord schema 7, gradient record version 1, 19 run records and 2 gradient records. `braket-ledger` is pinned by commit; it moves to the PyPI release when 0.2.0 is published.)*
 
-**Exit:** repo is in a state where the README, SUMMARY, and integration notes are mutually consistent and a skeptical domain reader wouldn't bounce off it as overclaiming.
+**Exit:** repo is in a state where the README, SUMMARY, and integration notes are mutually consistent and a skeptical domain reader wouldn't bounce off it as overclaiming. *(2026-12-23: the README, the dataset description and `aws-setup.md` were brought in line with what was run. Corrected on the way: the README's opening claimed every reachable backend, named a swap-point function and a device-picking rubric that do not exist, and still called the QPU cost model unverified; the dataset builder counted two sweep summaries as runs.)*
 
 ---
 
@@ -108,8 +108,8 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` ski
 
 - **Cost discipline.** Treat `--max-cost-usd` as the contract. Never raise the cap to make a run go through; inspect the estimator instead.
 - **Schema stability.** Bump `schema_version` if `RunRecord` fields change; keep a migration path for old JSONs in the rollup.
-- **LOC budget.** README targets ~600 LOC. New code (doctor script, rollup, schema test) puts pressure on this — prefer extending existing modules over adding new ones.
-- **Backend additions.** New backend = new `BackendInfo` in `CATALOG` + one branch in `backends.get_device` + one integration note. Refuse to add anything else; that's the discipline that makes the swap-point claim true.
+- **LOC budget.** README targets ~600 LOC. New code (doctor script, rollup, schema test) puts pressure on this — prefer extending existing modules over adding new ones. *(Not met: the package is 2,580 lines at `v0.1.0`. `docs/findings.md` section 1 lists what the rest is.)*
+- **Backend additions.** New backend = new `BackendInfo` in `CATALOG` + one branch in `backends.get_device` + one integration note. *(A Braket device needs no branch: every cloud simulator and QPU goes through the same one.)* Refuse to add anything else; that's the discipline that makes the swap-point claim true.
 - **Honest-description check before any external write-up.** Anything in `docs/findings.md` or a future webpage description must report what was measured, separate it from interpretation, and never present a simulator run as a hardware result. Every sentence should be defensible to a skeptical domain reader.
 
 ---

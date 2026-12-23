@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qmlsurvey"
 version = "0.1.0"
-description = "Systematic survey of interfacing small ML models with real quantum backends."
+description = "Survey of running one small hybrid ML model on quantum simulators and QPUs through PennyLane and Amazon Braket."
 readme = "README.md"
 requires-python = ">=3.10,<3.14"
 license = { text = "MIT" }

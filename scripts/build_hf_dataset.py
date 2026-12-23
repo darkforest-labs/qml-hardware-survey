@@ -35,6 +35,11 @@ def _iter_records() -> Iterator[tuple[str, dict[str, Any]]]:
             continue
         if not isinstance(data, dict) or "schema_version" not in data:
             continue
+        # Only RunRecords are runs. The Phase-1 sweep summaries carry a
+        # schema_version too, but hold no run; gradient records and raw task
+        # data have none and were already skipped above.
+        if "backend" not in data or "quantum" not in data:
+            continue
         run_id = path.stem
         yield run_id, data
 

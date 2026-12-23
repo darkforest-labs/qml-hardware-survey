@@ -1,13 +1,19 @@
 # qml-hardware-survey
 
-A systematic survey of what it takes to interface a small ML model with each
-real quantum computing backend reachable from a laptop. Outcomes and integration
-techniques, side-by-side with classical baselines.
+A survey of what it takes to run one small hybrid ML model on the quantum
+backends reachable from a laptop through PennyLane and Amazon Braket: three
+local simulators, two cloud simulators and two QPUs (Rigetti Cepheus-1-108Q
+and IQM Garnet). What it took, what it cost and what came back, next to a
+classical baseline.
+
+**Start with [`docs/findings.md`](docs/findings.md)**: what was done and
+observed, in one place, with the limits stated.
 
 ## What this is
 
 - **One small hybrid model** (PennyLane + PyTorch), unchanged across backends.
-- **One swap point**: `backends.get(name)` returns a PennyLane device.
+- **One swap point**: `backends.get_device(backend, wires, shots)` returns a
+  PennyLane device.
 - **Three toy tasks** with clear classical baselines: parity, two-moons, PCA-MNIST 0/1.
 - **One result format** (`RunRecord` JSON) committed to `results/` per run.
 - **One rollup script** (`scripts/rollup.py`) that turns those JSONs into a
@@ -16,9 +22,10 @@ techniques, side-by-side with classical baselines.
 ## What this is NOT
 
 - Not a claim that quantum ML is better than classical. It almost certainly isn't
-  at this scale. Every quantum result is reported next to a parameter-matched
-  classical baseline.
-- Not a framework. ~600 LOC total target.
+  at this scale. Every run is reported next to a classical baseline of about
+  the same parameter count.
+- Not a framework. The package was meant to stay near 600 lines and is about
+  2,600; `docs/findings.md` says where the rest went.
 - Not a benchmark suite — it's a survey of **integration friction** and
   **observed outcomes** on tiny problems.
 
@@ -33,105 +40,94 @@ status, in-window flag and queue depth live.
 
 | Backend | Cost | Status |
 |---|---|---|
-| `default.qubit` (PennyLane local) | free | working |
-| `lightning.qubit` (PennyLane C++ local) | free | working |
-| `braket.local.qubit` (Braket local sim) | free | working (training via per-input expansion — see local-sims note) |
-| `braket.aws.qubit` → SV1 / DM1 | ~$0.075/min | gated by `--max-cost-usd` |
-| `braket.aws.qubit` → Rigetti Cepheus-1-108Q | ~$0.000425/shot + $0.30/task | gated, manual confirm |
-| `braket.aws.qubit` → IQM Garnet | ~$0.00145/shot + $0.30/task | gated, manual confirm |
-| `braket.aws.qubit` → IQM Emerald | ~$0.0016/shot + $0.30/task | gated, manual confirm |
-| `braket.aws.qubit` → AQT Ibex-Q1 | ~$0.0235/shot + $0.30/task | gated, manual confirm |
-| `braket.aws.qubit` → IonQ Forte-1 | ~$0.08/shot + $0.30/task | gated, manual confirm |
+| `default.qubit` (PennyLane local) | free | run: training, all three tasks |
+| `lightning.qubit` (PennyLane C++ local) | free | run: training, all three tasks |
+| `braket.local.qubit` (Braket local sim) | free | run: training, all three tasks (per-input expansion, see the local-sims note) |
+| `braket.aws.qubit` → SV1 / DM1 | $0.075/min, 3 s minimum per task | run: 3 paid calls on SV1, 1 on DM1 |
+| `braket.aws.qubit` → Rigetti Cepheus-1-108Q | $0.000425/shot + $0.30/task | run: two forward passes, one gradient |
+| `braket.aws.qubit` → IQM Garnet | $0.00145/shot + $0.30/task | run: two forward passes, one gradient |
+| `braket.aws.qubit` → IQM Emerald | $0.0016/shot + $0.30/task | in the catalog, never run |
+| `braket.aws.qubit` → AQT Ibex-Q1 | $0.0235/shot + $0.30/task | in the catalog, never run |
+| `braket.aws.qubit` → IonQ Forte-1 | $0.08/shot + $0.30/task | in the catalog, never run |
+
+Every cloud simulator and QPU is gated by `--max-cost-usd` and a confirmation
+prompt (hard rule 1).
 
 ## Hard rules
 
 1. Every cloud-sim and QPU run requires `--max-cost-usd N` (default 0, so a
    missing flag aborts) and an interactive `confirm` prompt showing the task
    count, estimated cost, and whether the device is inside its execution window.
+   `--yes` skips the prompt, not the cap; it is for a call whose cost was
+   agreed beforehand.
    Each such run also keeps a receipt: a
    [braket-ledger](https://github.com/darkforest-labs/braket-ledger) manifest
    that lists every task the moment it is created, so a session that dies
    while a task waits in a queue does not lose a paid task. Receipts hold task
    ARNs, which contain the AWS account id, so they are written to
    `~/.qmlsurvey/manifests` (or `--manifest-dir`), outside the repository.
-2. Every quantum run is paired with a same-parameter-count classical baseline in
-   the same `RunRecord`. The table tells the truth.
-3. No "AI-powered" anything. Device picking is a 40-line weighted rubric.
+2. Every quantum run is paired with a classical baseline of about the same
+   parameter count (51 against 54) in the same `RunRecord`. The table tells
+   the truth. The single-gradient records compare a gradient with the exact
+   one and hold no baseline.
+3. No "AI-powered" anything. Devices were picked by hand from the catalog,
+   cheapest per shot first.
 4. Quantum forward pass uses PennyLane broadcasting at the model API, not a
    Python `for` loop. On finite-shot devices (any Braket device, or a local sim
    with `shots`) PennyLane cannot differentiate a broadcasted tape
    (PennyLane #4462, still open at 0.45.1), so `HybridModel` wraps the QNode in
    `qml.transforms.broadcast_expand`, which splits the batch into one tape per
    input before execution. On the Braket cloud simulators that is one **billed
-   task per input per execution** (measured on SV1; QPUs may bundle, see the
-   caveat under "Cost reality"), and parameter-shift multiplies it: a training step on `B`
+   task per input per execution** (measured on SV1; a QPU takes up to 100
+   circuits in one task, see "Cost reality"), and parameter-shift multiplies it: a training step on `B`
    inputs costs `B × (1 + 2 × P)` tasks with `P = n_qubits + 3·n_layers·n_qubits`
    (`P = 28` for the reference config). `catalog.estimate_task_count` is that
-   formula and is verified against `qml.Tracker`; the runner records both the
-   estimate and the tracked count in every `RunRecord`.
+   formula and is verified against `qml.Tracker`; the runner records the
+   estimate in every `RunRecord`, and the tracked count wherever PennyLane
+   counts one. It counts nothing when the plugin sends a program set to a
+   QPU; there the Braket SDK's task count is recorded.
 
 ### Cost reality (reference config, 200 shots)
 
-| run | circuit executions | SV1 (billed model) | Rigetti Cepheus (upper bound) | IonQ Forte-1 (upper bound) |
+| run | circuits | SV1 | Rigetti Cepheus | IQM Garnet |
 |---|---|---|---|---|
-| parity, 1 epoch, full batch (204 train / 52 test) | 11,936 | ≈ $45 | ≈ $4,600 | ≈ $194,000 |
-| parity, 30 epochs (roadmap reference) | 356,572 | ≈ $1,337 | ≈ $137,000 | — |
-| one gradient step, 1 input | 60 | $0.23 | ≈ $23 | ≈ $978 |
+| forward pass, all 52 parity test inputs | 52 | $0.195 | **$4.72** | **$15.38** |
+| one gradient, 1 input | 57 | $0.21 | **$5.445** | **$17.13** |
+| parity, 1 epoch, full batch (204 train / 52 test) | 11,936 | ≈ $45 | ≈ $1,050 | ≈ $3,500 |
+| parity, 30 epochs (the reference run) | 356,572 | ≈ $1,337 | ≈ $31,000 | ≈ $104,000 |
 
-> **Caveat (2026-10-05): the QPU columns are an unverified upper bound.**
-> They assume one $0.30 task fee per circuit execution, which is what SV1
-> does and what was billed there. Braket *program sets* pack up to 100
-> circuits into one task with a single task fee. On 2026-10-04 the live device
-> properties showed every in-catalog QPU advertising the program-set action
-> (100 executables per task) while SV1 and DM1 do not, and the installed
-> `amazon-braket-pennylane-plugin` 1.35.2 bundles batches into program sets
-> automatically when the device supports them. If that holds at billing time,
-> the QPU cost is roughly `executions × shots × per-shot price` plus one task
-> fee per 100 circuits: about **$5.50** for one gradient step on one input on
-> Cepheus (not $23), about **$1,050** for one full-batch epoch (not $4,600),
-> and about **$4.70** for a forward pass over all 52 parity test inputs. IonQ
-> barely changes because its per-shot price dominates either way.
->
-> **Update 2026-12-14.** The first QPU call (Cepheus, 4 circuits × 100 shots)
-> went out as **one** program-set task of 4 executables, and the AWS developer
-> guide states the price: "With program sets, you pay only one per-task fee
-> plus per-shot fees based on the total shots across all programs"
-> ([Running multiple programs](https://docs.aws.amazon.com/braket/latest/developerguide/braket-batching-tasks.html)).
-> That makes the call $0.47, which is also what the SDK's cost tracker
-> reports. A second call the same day,
-> all 52 parity test inputs at 200 shots, also went out as one task ($4.72).
-> AWS's billing estimate for the account, read 2026-12-19, rose by exactly
-> $0.47 and $4.72 after the two calls
-> (`docs/integration-notes/rigetti_cepheus.md`, Spend).
-> The runner now prices a
-> forward-only QPU batch that fits in one program set as one task and checks,
-> before submitting, that the installed plugin will bundle it.
-> `catalog.estimate_cost_usd` keeps the one-fee-per-circuit upper bound for
-> everything else, training included, so the training figures in the table
-> above are still upper bounds. See `docs/integration-notes/rigetti_cepheus.md`.
->
-> **Update 2026-12-22.** The same two calls on IQM Garnet also went out as
-> one program-set task each, at $0.88 and $15.38 by the SDK's cost tracker,
-> the runner's estimates to the cent. All 52 test predictions matched the
-> exact model, and the expectation values kept 0.83 of their ideal size
-> against 0.57 on Cepheus. See `docs/integration-notes/iqm_garnet.md`.
->
-> **Update 2026-12-22, Phase 4.** One parameter-shift gradient (57 circuits,
-> two program-set tasks) was taken on each device: $5.45 on Cepheus and
-> $17.13 on Garnet, as estimated. Over all 54 trainable parameters its cosine
-> with the exact gradient is 0.955 on Cepheus and 0.991 on Garnet; shot noise
-> alone, on a simulator, gives 0.991. See
-> `docs/integration-notes/training-on-qpu.md`.
->
-> AWS's billing estimate, read 2026-12-23, rose by $38.84 for the four paid
-> calls of 2026-12-22, against $38.835 by the SDK tracker.
+Figures in bold were charged. The rest are computed from the same prices and
+were not run.
+
+- **A cloud simulator bills one task per circuit, each at a 3-second minimum**
+  ($0.00375). Measured on SV1: a 2-input, 1-epoch parity run was predicted at
+  120 tasks / $0.45 and billed at 120 tasks / $0.45
+  (`docs/integration-notes/sv1.md`).
+- **A QPU takes up to 100 circuits in one program-set task, for one $0.30 fee
+  plus shots.** AWS documents it ("With program sets, you pay only one
+  per-task fee plus per-shot fees based on the total shots across all
+  programs",
+  [Running multiple programs](https://docs.aws.amazon.com/braket/latest/developerguide/braket-batching-tasks.html)),
+  the installed plugin bundles a batch that way, and the charges agree: AWS's
+  billing estimate rose by $0.47 and $4.72 after the two Cepheus calls of
+  2026-12-14, and by $38.84 for the four QPU calls of 2026-12-22 against
+  $38.835 by the SDK's cost tracker
+  (`docs/integration-notes/rigetti_cepheus.md`, `iqm_garnet.md`,
+  `training-on-qpu.md`).
+- **The runner prices a forward-only QPU batch, and `qmlsurvey.gradient` a
+  gradient, at the program-set price,** and both refuse to submit if the
+  installed plugin would not bundle. For a training run
+  `catalog.estimate_cost_usd` still assumes one fee per circuit, which on a
+  QPU is an upper bound (about $4,600 for the Cepheus epoch above). The epoch
+  rows assume one fee per 100 circuits; a batch larger than one program set
+  has not been run.
+- The smallest call on IonQ Forte-1 (4 inputs at its 100-shot minimum) would
+  be $32.30. It was not made.
 
 End-to-end training on hardware at this batch size is not something this
-project will buy under either cost model; see `ROADMAP.md` Phase 4 for the
-re-scoped question. On the cloud simulators the task model is not theoretical: a
-2-input, 1-epoch parity run on SV1 (2026-10-04) was predicted at 120 tasks /
-$0.45 and billed at 120 tasks / $0.45 (`docs/integration-notes/sv1.md`).
-Use `--n-train-subset` / `--n-test-subset` to make a paid run that small.
+project bought. What it bought instead is a forward pass of simulator-trained
+weights and one gradient on each of two QPUs (`docs/findings.md`).
+Use `--n-train-subset` / `--n-test-subset` to make a paid run small.
 
 ## Quickstart
 
@@ -173,18 +169,18 @@ billed task per parameter-shift evaluation (see hard rule 4 and "Cost reality"
 above). Without the subset flags the same SV1 command estimates about $45 per
 epoch and aborts at the cap, which is the cap doing its job. The smallest
 possible QPU training run (1 train / 1 test input, 1 epoch, 200 shots on
-Rigetti Cepheus) is 60 circuit executions: at most about $23, and possibly
-about $6.60 if program sets bundle them (unverified, see the caveat under
-"Cost reality").
+Rigetti Cepheus) is 60 circuit executions. The runner prices it at one fee
+per circuit, about $23; if each of its batches goes out as one program set,
+as the two batches of a gradient did, the charge is about $6.60. That run was
+not made.
 
 With `--forward-only` the model is trained on analytic `default.qubit`, which
 is free, and the backend runs only the test-split forward pass with those
 weights: `n_test` circuits (52 for parity; `--n-test-subset` makes it fewer).
 The record keeps the device's per-input ⟨Z⟩ next to the analytic values for
 the same weights, so circuit fidelity can be read separately from training
-under noise. This mode has been run on the local simulators and once on SV1
-(2026-12-13: 4 inputs, $0.015 predicted and billed; `sv1.md`). It has not been
-run on a QPU.
+under noise. This mode has been run on the local simulators, on SV1 and DM1,
+and on both QPUs (`docs/integration-notes/`).
 
 Runs use at most 4 CPU threads; set `QMLSURVEY_MAX_WORKERS` to change that.
 Left to their defaults, torch and OpenBLAS take every core of a desktop, and
@@ -212,8 +208,8 @@ python scripts/run_phase0.py
 ## Layout
 
 See [pyproject.toml](pyproject.toml) for deps. Code lives in `src/qmlsurvey/`,
-per-backend integration notes live in `docs/integration-notes/`, every run
-writes a JSON to `results/`. The `RunRecord` schema is versioned via
+the findings are in `docs/findings.md`, per-backend integration notes live in
+`docs/integration-notes/`, every run writes a JSON to `results/`. The `RunRecord` schema is versioned via
 `qmlsurvey.RUNRECORD_SCHEMA_VERSION` (currently `7`). v2 is additive over v1
 and adds per-epoch trace, test-set predictions, circuit fingerprint, init
 hashes, and git / hardware / billing metadata. v3 is additive over v2 and adds
