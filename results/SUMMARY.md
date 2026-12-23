@@ -72,3 +72,12 @@ Estimated vs executed task counts and estimated vs billed cost, per run. `billed
 | 2026-12-14T18:41:40+00:00 | rigetti_cepheus | parity | forward_only | 204/52 | 30 | 200 | — | 52 | — | 1 | 4.7200 | 4.7200 | — | 274.50 | — | — | 0.9808 | 8.46 | 0.6731 | True |
 | 2026-12-22T05:49:36+00:00 | iqm_garnet | parity | forward_only | 204/4 | 30 | 100 | — | 4 | — | 1 | 0.8800 | 0.8800 | — | 6.74 | 5.50 | 1.24 | 1.0000 | 2.36 | 0.5000 | True |
 | 2026-12-22T06:08:10+00:00 | iqm_garnet | parity | forward_only | 204/52 | 30 | 200 | — | 52 | — | 1 | 15.3800 | 15.3800 | — | 23.51 | 9.85 | 13.66 | 1.0000 | 3.29 | 0.6731 | True |
+
+## Phase 4 — one loss gradient through a backend
+
+One row per `*.gradient.json` record (`python -m qmlsurvey.gradient`): one training input, one forward circuit and the parameter-shift circuits, at the seeded initial weights unless the record says otherwise. `cosine_all` is the cosine between the backend's loss gradient and the exact one over every trainable parameter, `cosine_circuit_weights` over the circuit's own weights only, `norm_ratio` the backend's gradient norm over the exact one, and `signs_large` the share of large entries with the right sign. The two `shot_noise` columns are the same cosine for gradients taken on `default.qubit` at the same shot count: what sampling alone does. `billed_usd` is the Braket SDK tracker's figure, not the AWS bill. See `docs/integration-notes/training-on-qpu.md`.
+
+| timestamp_utc | backend | shots | circuits | aws_tasks | billed_usd | cosine_all | cosine_circuit_weights | norm_ratio | signs_large | shot_noise_cosine_mean | shot_noise_cosine_min |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-22T06:34:45+00:00 | rigetti_cepheus | 200 | 57 | 2 | 5.4450 | 0.9548 | 0.7916 | 0.8253 | 1.0000 | 0.9915 | 0.9785 |
+| 2026-12-22T06:37:36+00:00 | iqm_garnet | 200 | 57 | 2 | 17.1300 | 0.9908 | 0.9383 | 0.8974 | 1.0000 | 0.9915 | 0.9785 |

@@ -251,8 +251,48 @@ def _trainability_section(summary: dict) -> str:
     return head + _md_table(headers, rows)
 
 
+def _gradient_section(records: list[dict]) -> str:
+    """One row per hardware or simulator gradient (qmlsurvey.gradient)."""
+    header = (
+        "| timestamp_utc | backend | shots | circuits | aws_tasks | billed_usd | cosine_all | "
+        "cosine_circuit_weights | norm_ratio | signs_large | shot_noise_cosine_mean | "
+        "shot_noise_cosine_min |"
+    )
+    rows = [header, "|" + "---|" * 12]
+    for r in sorted(records, key=lambda r: r.get("timestamp_utc", "")):
+        c = r.get("comparison_with_analytic") or {}
+        ref = (r.get("shot_noise_reference") or {}).get("cosine") or {}
+        billing = r.get("billing") or {}
+        aws_tasks = sum(
+            sum((st.get("tasks") or {}).values())
+            for st in (billing.get("quantum_tasks_statistics") or {}).values()
+        )
+        rows.append(
+            "| "
+            + " | ".join(
+                [
+                    str(r.get("timestamp_utc", "—")),
+                    str(r.get("backend", "—")),
+                    _fmt(r.get("shots")),
+                    _fmt((r.get("circuits") or {}).get("total")),
+                    _fmt(aws_tasks or None),
+                    _fmt(billing.get("billed_cost_usd"), "acc"),
+                    _fmt(c.get("cosine"), "acc"),
+                    _fmt(((c.get("groups") or {}).get("quantum_weights") or {}).get("cosine"), "acc"),
+                    _fmt(c.get("norm_ratio"), "acc"),
+                    _fmt(c.get("sign_agreement_large_entries"), "acc"),
+                    _fmt(ref.get("mean"), "acc"),
+                    _fmt(ref.get("min"), "acc"),
+                ]
+            )
+            + " |"
+        )
+    return "\n".join(rows)
+
+
 def main() -> None:
     items = _load_all()
+    gradients: list[dict] = []
     cross_sim: list[dict] = []
     shot_noise: list[tuple[Path, dict]] = []
     trainability: list[tuple[Path, dict]] = []
@@ -272,8 +312,12 @@ def main() -> None:
             "cells" not in d
         ):
             continue
-        # Raw task data stored next to a RunRecord (scripts/fetch_task_details.py).
-        if d.get("kind") == "braket_task_details":
+        # Raw task data stored next to a record (scripts/fetch_task_details.py).
+        if d.get("kind") in ("braket_task_details", "braket_task_details_set"):
+            continue
+        # One loss gradient through a backend (qmlsurvey.gradient).
+        if d.get("kind") == "gradient_record":
+            gradients.append(d)
             continue
         sv = d.get("schema_version")
         if sv not in SUPPORTED_SCHEMA:
@@ -366,6 +410,26 @@ def main() -> None:
             "",
         ]
 
+    if gradients:
+        lines += [
+            "## Phase 4 — one loss gradient through a backend",
+            "",
+            "One row per `*.gradient.json` record (`python -m qmlsurvey.gradient`): one "
+            "training input, one forward circuit and the parameter-shift circuits, at the "
+            "seeded initial weights unless the record says otherwise. `cosine_all` is the "
+            "cosine between the backend's loss gradient and the exact one over every "
+            "trainable parameter, `cosine_circuit_weights` over the circuit's own weights "
+            "only, `norm_ratio` the backend's gradient norm over the exact one, and "
+            "`signs_large` the share of large entries with the right sign. The two "
+            "`shot_noise` columns are the same cosine for gradients taken on "
+            "`default.qubit` at the same shot count: what sampling alone does. "
+            "`billed_usd` is the Braket SDK tracker's figure, not the AWS bill. See "
+            "`docs/integration-notes/training-on-qpu.md`.",
+            "",
+            _gradient_section(gradients),
+            "",
+        ]
+
     if other:
         lines += ["## Unrecognised result files", ""]
         for p, d in other:
@@ -383,6 +447,7 @@ def main() -> None:
         f"shot_noise files: {len(shot_noise)}  "
         f"trainability files: {len(trainability)}  "
         f"phase0 records: {len(phase0)}  "
+        f"gradient records: {len(gradients)}  "
         f"other: {len(other)}"
     )
 

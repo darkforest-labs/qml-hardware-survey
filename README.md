@@ -115,6 +115,13 @@ status, in-window flag and queue depth live.
 > the runner's estimates to the cent. All 52 test predictions matched the
 > exact model, and the expectation values kept 0.83 of their ideal size
 > against 0.57 on Cepheus. See `docs/integration-notes/iqm_garnet.md`.
+>
+> **Update 2026-12-22, Phase 4.** One parameter-shift gradient (57 circuits,
+> two program-set tasks) was taken on each device: $5.45 on Cepheus and
+> $17.13 on Garnet, as estimated. Over all 54 trainable parameters its cosine
+> with the exact gradient is 0.955 on Cepheus and 0.991 on Garnet; shot noise
+> alone, on a simulator, gives 0.991. See
+> `docs/integration-notes/training-on-qpu.md`.
 
 End-to-end training on hardware at this batch size is not something this
 project will buy under either cost model; see `ROADMAP.md` Phase 4 for the
@@ -229,6 +236,12 @@ come from it, and are null when the running state was not seen for every
 task. In earlier cloud records both are 0.0, which means "not measured". They
 are when the caller saw the task's state change, which lags AWS's own
 timestamps by seconds (`docs/integration-notes/iqm_garnet.md`).
+
+`python -m qmlsurvey.gradient` takes one loss gradient through a backend and
+compares it with the exact one. Its records (`*.gradient.json`, kind
+`gradient_record`) are a separate, smaller format from the `RunRecord`; the
+raw counts of every circuit are stored next to each hardware gradient, and
+`scripts/analyse_gradient.py` rebuilds the gradient from them.
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`
