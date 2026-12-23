@@ -84,7 +84,7 @@ circuit and one of 56.
 | cost, estimate | $5.445 and $17.13 | | |
 | cost, Braket SDK Tracker | | **$5.445** | **$17.13** |
 | if sent as 57 separate tasks | $21.95 and $33.63 | | |
-| charge in AWS's billing estimate | | not read yet | not read yet |
+| charge in AWS's billing estimate | | confirmed as part of the day's total (see Spend) | confirmed as part of the day's total (see Spend) |
 | first task created → last ended, as the caller saw it | — | 17.7 s | 32.2 s |
 | each task created → ended, AWS's timestamps | — | 4.7 s and 5.9 s | 4.6 s and 7.3 s |
 
@@ -225,12 +225,22 @@ fidelities are several times closer to 1.
 
 | date | call | Braket SDK Tracker | AWS billing estimate |
 |---|---|---|---|
-| 2026-12-22 | Cepheus, 57 circuits × 200 shots, two tasks | $5.445 | not read yet |
-| 2026-12-22 | Garnet, 57 circuits × 200 shots, two tasks | $17.13 | not read yet |
+| 2026-12-22 | Cepheus, 57 circuits × 200 shots, two tasks | $5.445 | in the day's total, below |
+| 2026-12-22 | Garnet, 57 circuits × 200 shots, two tasks | $17.13 | in the day's total, below |
 | | **Phase 4 total** | **$22.575** | |
 
 Project total by the SDK tracker: $44.51 of the $45 cap. No further paid
 call is planned.
+
+AWS's billing estimate was read on 2026-12-23 (`rigetti_cepheus.md`, Spend,
+describes how to read it for free). The account's Braket series was
+unchanged up to its 09:25 UTC reading on 2026-12-22 and **$38.84** higher at
+the next one, 15:25 UTC. The four paid calls of that day, the two gradients here
+and the two forward passes of `iqm_garnet.md`, sum to **$38.835** by the SDK
+tracker ($0.88 + $15.38 + $5.445 + $17.13), and their six tasks are the only
+Braket tasks created in the account that day. So the day's charges agree
+with the tracker to the cent as a total. The estimate posted once across all
+four, so it does not confirm each charge separately.
 
 ## Findings
 
@@ -271,8 +281,8 @@ call is planned.
   where noise is mild; the gradient signal a device keeps falls with depth.
 - Which device is better in general. Each was measured on one day on four
   qubits.
-- The bill. Both costs are the SDK tracker's figures. The two earlier Cepheus
-  calls that were checked against AWS's billing estimate matched it exactly.
+- Each charge on its own. AWS's billing estimate confirms the day's four
+  calls as one total ($38.84 against $38.835 by the tracker), not one by one.
 
 ## What an epoch would cost
 

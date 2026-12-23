@@ -122,6 +122,9 @@ status, in-window flag and queue depth live.
 > with the exact gradient is 0.955 on Cepheus and 0.991 on Garnet; shot noise
 > alone, on a simulator, gives 0.991. See
 > `docs/integration-notes/training-on-qpu.md`.
+>
+> AWS's billing estimate, read 2026-12-23, rose by $38.84 for the four paid
+> calls of 2026-12-22, against $38.835 by the SDK tracker.
 
 End-to-end training on hardware at this batch size is not something this
 project will buy under either cost model; see `ROADMAP.md` Phase 4 for the

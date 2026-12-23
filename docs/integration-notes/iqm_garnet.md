@@ -69,7 +69,7 @@ Inputs 1 and 3 are the same circuit run twice.
 | shots | 400 | 400 requested, 400 successful |
 | cost, runner estimate | $0.88 (one task fee plus shots); $1.78 if sent as 4 tasks | — |
 | cost, Braket SDK Tracker | — | **$0.88** (1 task, 400 shots) |
-| charge in AWS's billing estimate for the account | — | not read yet: the figure posts a few hours after a task ends |
+| charge in AWS's billing estimate for the account | — | confirmed as part of the day's total, read 2026-12-23 (see Spend) |
 | executions counted by `qml.Tracker` | — | none, as on Cepheus |
 | task created → ended, AWS's timestamps | — | **4.7 s** |
 
@@ -199,7 +199,7 @@ times).
 | shots | 10,400 | 10,400 requested, 10,400 successful |
 | cost, runner estimate | $15.38 | |
 | cost, Braket SDK Tracker | | **$15.38** |
-| charge in AWS's billing estimate for the account | | not read yet |
+| charge in AWS's billing estimate for the account | | confirmed as part of the day's total, read 2026-12-23 (see Spend) |
 | task created → ended, AWS's timestamps | — | **9.3 s** |
 
 ### The wait: two clocks that disagree
@@ -294,12 +294,19 @@ qubit idles.
 
 | date | call | Braket SDK Tracker | AWS billing estimate |
 |---|---|---|---|
-| 2026-12-22 | 4 inputs × 100 shots, one program-set task | $0.88 | not read yet |
-| 2026-12-22 | 52 inputs × 200 shots, one program-set task | $15.38 | not read yet |
+| 2026-12-22 | 4 inputs × 100 shots, one program-set task | $0.88 | in the day's total, below |
+| 2026-12-22 | 52 inputs × 200 shots, one program-set task | $15.38 | in the day's total, below |
 | | **total on Garnet** | **$16.26** | |
 
-AWS's billing estimate posts a few hours after a task ends
-(`rigetti_cepheus.md`, Spend, describes how to read it for free).
+AWS's billing estimate was read on 2026-12-23 (`rigetti_cepheus.md`, Spend,
+describes how to read it for free). The account's Braket series was
+unchanged up to its 09:25 UTC reading on 2026-12-22 and **$38.84** higher at
+the next one, 15:25 UTC. The four paid calls of that day, the two here and
+the two gradients of `training-on-qpu.md`, sum to **$38.835** by the SDK
+tracker ($0.88 + $15.38 + $5.445 + $17.13), and their six tasks are the only
+Braket tasks created in the account that day. So the day's charges agree
+with the tracker to the cent as a total. The estimate posted once across all
+four, so it does not confirm each charge separately.
 
 ## Findings
 
@@ -311,7 +318,8 @@ AWS's billing estimate posts a few hours after a task ends
    compiled program only. They now also read IQM's: the metadata field, the
    `prx` gate and the measure statement differ.
 3. **One program set is one task fee here too**, by the SDK tracker's count,
-   for 4 circuits and for 52. AWS's billing estimate has not been read yet.
+   for 4 circuits and for 52. AWS's billing estimate, read 2026-12-23, agrees
+   with the tracker for the day's four calls as a total (see Spend).
 4. **All 52 predictions survive**, with margins at about 0.85 of the exact
    ones. On Cepheus eight days earlier it was 51 of 52 with margins halved.
 5. **The expectation values keep 0.83 of their ideal size**, where the
@@ -347,4 +355,5 @@ weights trained on a simulator.
 
 ## Open
 
-- Reading the two charges from AWS's billing estimate.
+Nothing. The charges were checked against AWS's billing estimate on
+2026-12-23 (see Spend).
