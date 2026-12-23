@@ -24,9 +24,10 @@ braket = [
     "amazon-braket-sdk>=1.80",
     "amazon-braket-pennylane-plugin>=1.30",
     "boto3>=1.34",
-    # The receipt kept for every paid run (runner.py, timing.py). Pinned to a
-    # commit until braket-ledger 0.2.0 is on PyPI; then: "braket-ledger>=0.2,<0.3".
-    "braket-ledger @ git+https://github.com/darkforest-labs/braket-ledger@10fcac9f278696e34aeafbe590f313b270030a77",
+    # The receipt kept for every paid run (runner.py, timing.py). The paid
+    # runs up to qmlsurvey v0.1.0 used the ledger at commit 10fcac9, before
+    # its 0.2.0 release on PyPI.
+    "braket-ledger>=0.2,<0.3",
 ]
 dev = [
     "pytest>=8",

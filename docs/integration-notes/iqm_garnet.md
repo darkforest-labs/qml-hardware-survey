@@ -22,8 +22,8 @@ knowing: the task state the SDK reports lags AWS's own timestamps.
   region is `eu-north-1`. Listed price: $0.30 per task plus $0.00145 per
   shot. 20 qubits on a square lattice; native gates `prx` and `cz`.
 - Stack: `pennylane==0.45.1`, `amazon-braket-pennylane-plugin==1.35.2`,
-  `amazon-braket-sdk==1.127.3.post0`, Python 3.13, `braket-ledger` at the
-  commit pinned in `pyproject.toml`.
+  `amazon-braket-sdk==1.127.3.post0`, Python 3.13, `braket-ledger` at
+  commit `10fcac9` (the code released afterwards as 0.2.0).
 - The device advertises program sets: up to 100 executables and 200,000
   shots per task. Shots per circuit: 1 to 20,000.
 - Execution windows on the day, UTC: weekdays 00:00–01:15 and 02:45–24:00.
