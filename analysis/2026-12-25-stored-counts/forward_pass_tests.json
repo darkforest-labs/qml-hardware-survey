@@ -1,0 +1,261 @@
+{
+ "replicates": 4000,
+ "devices": [
+  {
+   "backend": "rigetti_cepheus",
+   "timestamp_utc": "2026-12-14T18:41:40+00:00",
+   "shots": 200,
+   "n_inputs": 52,
+   "n_distinct_inputs": 14,
+   "linear_map": {
+    "one factor": {
+     "gamma": 0.5774,
+     "chi2_per_dof_by_qubit": [
+      1.61,
+      2.46,
+      2.04,
+      1.97
+     ],
+     "chi2_total": 418.4001356241349,
+     "dof_total": 207.0,
+     "p_total": 0.00024993751562109475,
+     "p_by_qubit": [
+      0.0035,
+      0.0002,
+      0.0002,
+      0.0002
+     ]
+    },
+    "factor per qubit": {
+     "gamma": [
+      0.5501,
+      0.6393,
+      0.6375,
+      0.5297
+     ],
+     "chi2_per_dof_by_qubit": [
+      1.57,
+      2.08,
+      1.84,
+      1.54
+     ],
+     "chi2_total": 358.5914205060732,
+     "dof_total": 204.0,
+     "p_total": 0.00024993751562109475,
+     "p_by_qubit": [
+      0.0055,
+      0.0002,
+      0.0007,
+      0.008
+     ]
+    },
+    "factor and offset per qubit": {
+     "gamma": [
+      0.5641,
+      0.605,
+      0.6166,
+      0.537
+     ],
+     "beta": [
+      -0.0153,
+      0.0483,
+      0.0192,
+      0.0361
+     ],
+     "chi2_per_dof_by_qubit": [
+      1.56,
+      1.71,
+      1.81,
+      1.24
+     ],
+     "chi2_total": 315.64280338473947,
+     "dof_total": 200.0,
+     "p_total": 0.00024993751562109475,
+     "p_by_qubit": [
+      0.0052,
+      0.0017,
+      0.0002,
+      0.1165
+     ]
+    }
+   },
+   "batch_normalisation": {
+    "rms_difference_raw": 0.28625877172134756,
+    "rms_difference_after_normalising": 0.26419505634284735,
+    "sampling_alone_after_normalising_mean": 0.20760576203677816,
+    "sampling_alone_95pct": [
+     0.18545495355958672,
+     0.23053004598355595
+    ],
+    "p": 0.00024993751562109475,
+    "note": "raw is in <Z> units; normalised values are in batch standard deviations"
+   },
+   "shrink_only_prediction": {
+    "decoder_margin_weights": [
+     -2.6657,
+     -2.8901,
+     2.4592,
+     -2.3788
+    ],
+    "decoder_margin_bias": 0.5445,
+    "shrink_factor_used": 0.5774,
+    "inputs_that_changed_class_on_device": [
+     18
+    ],
+    "inputs_predicted_to_change_at_that_shrink": [],
+    "exact_margin_of_changed_inputs": [
+     -1.602
+    ],
+    "device_margin_of_changed_inputs": [
+     0.337
+    ],
+    "sampling_sd_of_those_margins": [
+     0.433
+    ],
+    "smallest_abs_exact_margin": 1.6019383836734975,
+    "largest_critical_shrink_over_inputs": 0.25367135584386435,
+    "inputs_with_a_critical_shrink": 25,
+    "median_abs_margin": {
+     "exact": 4.4497458074673615,
+     "device": 2.262249280118515,
+     "shrink_only": 2.401726805435075
+    },
+    "margin_residual_rms_in_sampling_units": 1.4778972696818187,
+    "margin_residual_mean_in_sampling_units": -0.31203978184230574,
+    "accuracy_if_shrunk_to": {
+     "0.8": 1.0,
+     "0.6": 1.0,
+     "0.4": 1.0,
+     "0.3": 1.0,
+     "0.2": 0.9615384615384616,
+     "0.1": 0.5192307692307693,
+     "0.05": 0.5192307692307693
+    }
+   }
+  },
+  {
+   "backend": "iqm_garnet",
+   "timestamp_utc": "2026-12-22T06:08:10+00:00",
+   "shots": 200,
+   "n_inputs": 52,
+   "n_distinct_inputs": 14,
+   "linear_map": {
+    "one factor": {
+     "gamma": 0.8415,
+     "chi2_per_dof_by_qubit": [
+      1.39,
+      0.93,
+      1.23,
+      2.41
+     ],
+     "chi2_total": 308.5784713328637,
+     "dof_total": 207.0,
+     "p_total": 0.00024993751562109475,
+     "p_by_qubit": [
+      0.035,
+      0.6066,
+      0.1227,
+      0.0002
+     ]
+    },
+    "factor per qubit": {
+     "gamma": [
+      0.8675,
+      0.8645,
+      0.873,
+      0.8054
+     ],
+     "chi2_per_dof_by_qubit": [
+      1.36,
+      0.86,
+      1.19,
+      2.14
+     ],
+     "chi2_total": 283.50170466197727,
+     "dof_total": 204.0,
+     "p_total": 0.0004998750312421895,
+     "p_by_qubit": [
+      0.0477,
+      0.7571,
+      0.1652,
+      0.0002
+     ]
+    },
+    "factor and offset per qubit": {
+     "gamma": [
+      0.8675,
+      0.8763,
+      0.8369,
+      0.8164
+     ],
+     "beta": [
+      -0.0001,
+      -0.0166,
+      0.0331,
+      0.0551
+     ],
+     "chi2_per_dof_by_qubit": [
+      1.39,
+      0.83,
+      1.01,
+      0.97
+     ],
+     "chi2_total": 210.29901075299583,
+     "dof_total": 200.0,
+     "p_total": 0.29042739315171207,
+     "p_by_qubit": [
+      0.033,
+      0.7943,
+      0.4646,
+      0.5319
+     ]
+    }
+   },
+   "batch_normalisation": {
+    "rms_difference_raw": 0.12309702075951064,
+    "rms_difference_after_normalising": 0.13587823752355388,
+    "sampling_alone_after_normalising_mean": 0.13330908483968085,
+    "sampling_alone_95pct": [
+     0.11828341582836988,
+     0.14935651118575327
+    ],
+    "p": 0.3604098975256186,
+    "note": "raw is in <Z> units; normalised values are in batch standard deviations"
+   },
+   "shrink_only_prediction": {
+    "decoder_margin_weights": [
+     -2.6657,
+     -2.8901,
+     2.4592,
+     -2.3788
+    ],
+    "decoder_margin_bias": 0.5445,
+    "shrink_factor_used": 0.8415,
+    "inputs_that_changed_class_on_device": [],
+    "inputs_predicted_to_change_at_that_shrink": [],
+    "exact_margin_of_changed_inputs": [],
+    "device_margin_of_changed_inputs": [],
+    "sampling_sd_of_those_margins": [],
+    "smallest_abs_exact_margin": 1.6019383836734975,
+    "largest_critical_shrink_over_inputs": 0.25367135584386435,
+    "inputs_with_a_critical_shrink": 25,
+    "median_abs_margin": {
+     "exact": 4.4497458074673615,
+     "device": 3.7027189598789265,
+     "shrink_only": 3.730919149498888
+    },
+    "margin_residual_rms_in_sampling_units": 1.0440916968557274,
+    "margin_residual_mean_in_sampling_units": -0.28501094765085183,
+    "accuracy_if_shrunk_to": {
+     "0.8": 1.0,
+     "0.6": 1.0,
+     "0.4": 1.0,
+     "0.3": 1.0,
+     "0.2": 0.9615384615384616,
+     "0.1": 0.5192307692307693,
+     "0.05": 0.5192307692307693
+    }
+   }
+  }
+ ]
+}

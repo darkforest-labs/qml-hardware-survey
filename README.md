@@ -7,7 +7,9 @@ and IQM Garnet). What it took, what it cost and what came back, next to a
 classical baseline.
 
 **Start with [`docs/findings.md`](docs/findings.md)**: what was done and
-observed, in one place, with the limits stated.
+observed, in one place, with the limits stated. A later free re-analysis of
+the stored hardware data is in
+[`docs/reanalysis-2026-12-25.md`](docs/reanalysis-2026-12-25.md).
 
 ## What this is
 
@@ -241,6 +243,11 @@ compares it with the exact one. Its records (`*.gradient.json`, kind
 `gradient_record`) are a separate, smaller format from the `RunRecord`; the
 raw counts of every circuit are stored next to each hardware gradient, and
 `scripts/analyse_gradient.py` rebuilds the gradient from them.
+
+`analysis/` holds one-off scripts that re-analyse the stored hardware data
+offline, with their outputs; `analysis/README.md` gives the commands and
+`docs/reanalysis-2026-12-25.md` the write-up. They are not part of the
+package.
 
 `scripts/build_hf_dataset.py` flattens `results/**/*.json` into JSONL splits
 (`runs` / `epochs` / `predictions`) under `datasets/qml-hardware-survey/data/`

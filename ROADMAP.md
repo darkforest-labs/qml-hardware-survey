@@ -87,7 +87,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` ski
 
 **Exit:** one honest `docs/integration-notes/training-on-qpu.md` saying what worked, what didn't, and what it cost. *(Written 2026-12-22. **Phase-4 spend: $22.575** by the SDK tracker. AWS's billing estimate, read 2026-12-23, rose by $38.84 for the four paid calls of 2026-12-22 (these two and the two Garnet forward passes) against $38.835 by the tracker.)*
 
-**Hard cap:** $45 cumulative across the project to date *(raised from $25 to $35 by the owner on 2026-12-19, when $5.68 had been spent, and from $35 to $45 on 2026-12-22 for one gradient on each of Cepheus and Garnet, approved with their costs stated)*. *(2026-12-22: both gradients taken. **Project spend: $44.51 of $45** by the SDK tracker. No further paid call is planned.)* Phase 4 is to be re-assessed, with the Garnet results in hand, before anything is submitted. Under the upper-bound cost model the single-step QPU run above consumes almost all of it; under the program-set model it is about a fifth. Do not change this cap until the Phase 3 measurement call has produced a billed number; confirm before submitting.
+**Hard cap:** $45 cumulative across the project to date *(raised from $25 to $35 by the owner on 2026-12-19, when $5.68 had been spent, and from $35 to $45 on 2026-12-22 for one gradient on each of Cepheus and Garnet, approved with their costs stated)*. *(2026-12-22: both gradients taken. **Project spend: $44.51 of $45** by the SDK tracker. No further paid call is planned.)* *(2026-12-25: this cap stays closed. Phase 6 below has a separate cap of $25.)* Phase 4 is to be re-assessed, with the Garnet results in hand, before anything is submitted. Under the upper-bound cost model the single-step QPU run above consumes almost all of it; under the program-set model it is about a fifth. Do not change this cap until the Phase 3 measurement call has produced a billed number; confirm before submitting.
 
 ---
 
@@ -101,6 +101,27 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` ski
 - [x] Tag a `v0.1.0` release pinning the schema and result set. *(Tagged 2026-12-23: RunRecord schema 7, gradient record version 1, 19 run records and 2 gradient records. At the tag `braket-ledger` is pinned by commit.)* *(2026-12-23, after the tag: the dependency is now `braket-ledger>=0.2,<0.3` from PyPI. The 0.2.0 release has the same code as the pinned commit, apart from its version string; the 93 tests pass on it.)*
 
 **Exit:** repo is in a state where the README, SUMMARY, and integration notes are mutually consistent and a skeptical domain reader wouldn't bounce off it as overclaiming. *(2026-12-23: the README, the dataset description and `aws-setup.md` were brought in line with what was run. Corrected on the way: the README's opening claimed every reachable backend, named a swap-point function and a device-picking rubric that do not exist, and still called the QPU cost model unverified; the dataset builder counted two sweep summaries as runs.)*
+
+---
+
+## Phase 6 — Follow-up on what the stored data left open (≤ $25, separate from the $45 above)
+
+**Goal:** find out whether two things seen on Rigetti Cepheus are standing properties of the qubits used or accidents of two December days: an error that depends on what other qubits hold, and a gradient that was turned as well as shrunk. As before, this is not a benchmark of a device.
+
+- [x] **Free re-analysis of what is already stored (2026-12-25).** The raw counts of all 226 hardware circuits and a public minute-by-minute queue dataset, read against published papers that ask the same questions. No paid call. Written up in `docs/reanalysis-2026-12-25.md`; scripts and outputs in `analysis/`. In short: the 5.5-hour wait of Phase 3 was a device-wide stall that began about ten hours before the task was submitted; Garnet behaved as "exact, shrunk, plus sampling" in every test and Cepheus did not; coherent error terms fitted to half of a task's circuits did not carry over to the other half on Cepheus, and gained too little to call on Garnet; an error that depends on other qubits' states did carry over on Cepheus, in both stored 200-shot tasks; none of this accounts for the turned Cepheus gradient.
+- [ ] **Rehearse choosing the physical qubits.** No call so far has pinned them: the placement was chosen at compilation each time, not by this project. Every candidate below needs it. Rehearse offline against the real device object with task creation blocked, as in Phase 3, before any of them is costed for submission.
+- [ ] **Candidate paid runs on Cepheus. None is approved.** Costs at the prices billed so far ($0.30 a task, $0.000425 a shot), to be re-read on the day:
+  - the 16 basis states with no entangling gate on the first call's qubits (100, 99, 90, 91), plus one of that call's circuits again: 17 circuits × 500 shots, $3.91. Only a readout effect survives without the gates, so this separates it from a gate effect (`reanalysis-2026-12-25.md`, section H). A null would not exclude an effect that has since been calibrated away;
+  - the same 16 states on the gradient call's qubits (94, 95, 104, 103): $3.40 in shots, $3.70 if it needs a task of its own;
+  - the 2026-12-22 gradient again, same qubits and weights: 57 circuits × 200 shots in two tasks, $5.445. A fixed distortion would repeat its pattern; a device that changes between circuits would not;
+  - a forward pass at 1 to 8 layers, 4 parameter sets each, 500 shots: 32 circuits, $7.10. The stored data has one depth, so it cannot say how the fitted gate-error factor or the white-noise description changes with depth.
+
+  Together $19.86 to $20.16.
+- [ ] **Each batch carries a circuit with a known answer,** and goes in when the queue is empty or visibly falling, not merely when the device says `ONLINE` (`reanalysis-2026-12-25.md`, section A).
+
+**Exit:** a dated note that says, for each run made, what was predicted beforehand, what came back and what it cost; or one that says why no run was made.
+
+**Hard cap:** $25 for this phase, set by the owner on 2026-12-25. It is separate from the $45 cap above, which stays closed at $44.51. Nothing has been spent under it. Setting the cap approved no call: each one is approved beforehand with its cost stated, as before.
 
 ---
 

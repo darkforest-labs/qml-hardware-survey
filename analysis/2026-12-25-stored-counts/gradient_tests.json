@@ -1,0 +1,883 @@
+{
+ "replicates": 2000,
+ "devices": [
+  {
+   "backend": "rigetti_cepheus",
+   "shots": 200,
+   "forward_fitted_gate_error_factor": 2.125,
+   "white_noise_f_of_this_group": 0.6925,
+   "checks": {
+    "exact <Z> vs the record (PennyLane)": 6.456141110611213e-08,
+    "published-calibration log-likelihood vs white_noise_test.json (Braket circuit path)": 1.2732925824820995e-10,
+    "exact loss gradient rebuilt vs the record": 4.0542218138206465e-08,
+    "device loss gradient rebuilt from counts vs the record": 3.3172527127978135e-08,
+    "exact loss vs the record": 4.657817231912276e-08,
+    "device loss vs the record": 1.233467975536584e-07
+   },
+   "tests": {
+    "ideal": {
+     "rescale": {
+      "s": {
+       "device": 0.5672171181787737,
+       "ref_mean": 0.9993566529666235,
+       "ref_lo": 0.9574702993299398,
+       "ref_hi": 1.042611448268807,
+       "p": 0.0009995002498750624
+      },
+      "resid_sq": {
+       "device": 0.48047383874671223,
+       "ref_mean": 0.2533223456596304,
+       "ref_lo": 0.1802778658827187,
+       "ref_hi": 0.3423124648477704,
+       "p": 0.0009995002498750624
+      },
+      "cosine": {
+       "device": 0.8765756960080089,
+       "ref_mean": 0.9753305063173727,
+       "ref_lo": 0.9665952741705974,
+       "ref_hi": 0.9825083840414461,
+       "p": 0.0009995002498750624
+      },
+      "s[encoding angles]": {
+       "device": 0.5986416077832131,
+       "ref_mean": 0.9998763243222591,
+       "ref_lo": 0.9350090843864348,
+       "ref_hi": 1.0642039369177736,
+       "p": 0.0009995002498750624
+      },
+      "s[first layer]": {
+       "device": 0.566362904862784,
+       "ref_mean": 0.998775096789892,
+       "ref_lo": 0.9272899677392464,
+       "ref_hi": 1.0664084938331242,
+       "p": 0.0009995002498750624
+      },
+      "s[second layer]": {
+       "device": 0.49963743511445596,
+       "ref_mean": 0.9994605149251686,
+       "ref_lo": 0.8989609445397883,
+       "ref_hi": 1.0945622312204348,
+       "p": 0.0009995002498750624
+      }
+     },
+     "signs": {
+      "entries with a nonzero exact value": {
+       "device": 87.0,
+       "ref_mean": 87.0,
+       "ref_lo": 87.0,
+       "ref_hi": 87.0,
+       "p": 1.0
+      },
+      "sign_ok, exact-small half": {
+       "device": 0.37209302325581395,
+       "ref_mean": 0.5348372093023256,
+       "ref_lo": 0.37209302325581395,
+       "ref_hi": 0.6976744186046512,
+       "p": 0.063968015992004
+      },
+      "sign_ok, exact-large half": {
+       "device": 0.7272727272727273,
+       "ref_mean": 0.9130113636363636,
+       "ref_lo": 0.8409090909090909,
+       "ref_hi": 0.9772727272727273,
+       "p": 0.0009995002498750624
+      },
+      "sign_ok, measured-small half": {
+       "device": 0.4186046511627907,
+       "ref_mean": 0.5688733706074602,
+       "ref_lo": 0.40476190476190477,
+       "ref_hi": 0.7209302325581395,
+       "p": 0.08895552223888056
+      },
+      "sign_ok, measured-large half": {
+       "device": 0.6818181818181818,
+       "ref_mean": 0.8785682850708753,
+       "ref_lo": 0.7950126262626263,
+       "ref_hi": 0.9772727272727273,
+       "p": 0.0009995002498750624
+      },
+      "median relative error, exact-small half": {
+       "device": 13.260152670480517,
+       "ref_mean": 8.116406047197819,
+       "ref_lo": 5.0265342413415075,
+       "ref_hi": 11.79831339702426,
+       "p": 0.01899050474762619
+      },
+      "median relative error, exact-large half": {
+       "device": 0.5097579780442019,
+       "ref_mean": 0.25820711697489146,
+       "ref_lo": 0.14854192881285913,
+       "ref_hi": 0.4056987009960056,
+       "p": 0.001999000499750125
+      }
+     },
+     "expected_s_by_group": {
+      "encoding angles": 1.0,
+      "first layer": 1.0,
+      "second layer": 1.0
+     }
+    },
+    "wn": {
+     "rescale": {
+      "s": {
+       "device": 0.5672171181787737,
+       "ref_mean": 0.6655443755994809,
+       "ref_lo": 0.619746631411583,
+       "ref_hi": 0.7094155632682391,
+       "p": 0.0009995002498750624
+      },
+      "resid_sq": {
+       "device": 0.48047383874671223,
+       "ref_mean": 0.26528172581590637,
+       "ref_lo": 0.19166107170184243,
+       "ref_hi": 0.3469378950644156,
+       "p": 0.0009995002498750624
+      },
+      "cosine": {
+       "device": 0.8765756960080089,
+       "ref_mean": 0.9444742261665765,
+       "ref_lo": 0.9270823049794887,
+       "ref_hi": 0.9598174550210049,
+       "p": 0.0009995002498750624
+      },
+      "s[encoding angles]": {
+       "device": 0.5986416077832131,
+       "ref_mean": 0.6652829800199175,
+       "ref_lo": 0.5928542876766281,
+       "ref_hi": 0.7347283342339266,
+       "p": 0.07396301849075462
+      },
+      "s[first layer]": {
+       "device": 0.566362904862784,
+       "ref_mean": 0.6663435336180866,
+       "ref_lo": 0.5947477595524558,
+       "ref_hi": 0.7384976187056156,
+       "p": 0.0079960019990005
+      },
+      "s[second layer]": {
+       "device": 0.49963743511445596,
+       "ref_mean": 0.6644015632282372,
+       "ref_lo": 0.5575689516985165,
+       "ref_hi": 0.7676720614046306,
+       "p": 0.001999000499750125
+      }
+     },
+     "signs": {
+      "entries with a nonzero exact value": {
+       "device": 87.0,
+       "ref_mean": 87.0,
+       "ref_lo": 87.0,
+       "ref_hi": 87.0,
+       "p": 1.0
+      },
+      "sign_ok, exact-small half": {
+       "device": 0.37209302325581395,
+       "ref_mean": 0.523546511627907,
+       "ref_lo": 0.37209302325581395,
+       "ref_hi": 0.6744186046511628,
+       "p": 0.08095952023988005
+      },
+      "sign_ok, exact-large half": {
+       "device": 0.7272727272727273,
+       "ref_mean": 0.8681022727272727,
+       "ref_lo": 0.7727272727272727,
+       "ref_hi": 0.9545454545454546,
+       "p": 0.004997501249375313
+      },
+      "sign_ok, measured-small half": {
+       "device": 0.4186046511627907,
+       "ref_mean": 0.5576012826486239,
+       "ref_lo": 0.40464285714285714,
+       "ref_hi": 0.6976744186046512,
+       "p": 0.10294852573713144
+      },
+      "sign_ok, measured-large half": {
+       "device": 0.6818181818181818,
+       "ref_mean": 0.83381926713948,
+       "ref_lo": 0.7272727272727273,
+       "ref_hi": 0.9318181818181818,
+       "p": 0.014992503748125937
+      },
+      "median relative error, exact-small half": {
+       "device": 13.260152670480517,
+       "ref_mean": 8.189129988684671,
+       "ref_lo": 5.183665147705017,
+       "ref_hi": 11.844529091206967,
+       "p": 0.008995502248875561
+      },
+      "median relative error, exact-large half": {
+       "device": 0.5097579780442019,
+       "ref_mean": 0.40971905457318,
+       "ref_lo": 0.3274022734859621,
+       "ref_hi": 0.5315110987513694,
+       "p": 0.08695652173913043
+      }
+     },
+     "expected_s_by_group": {
+      "encoding angles": 0.6662504820740335,
+      "first layer": 0.6662162550744978,
+      "second layer": 0.6656472467974934
+     }
+    },
+    "loc": {
+     "rescale": {
+      "s": {
+       "device": 0.5672171181787737,
+       "ref_mean": 0.6306002934993314,
+       "ref_lo": 0.5808970730306067,
+       "ref_hi": 0.6790311688809112,
+       "p": 0.010994502748625687
+      },
+      "resid_sq": {
+       "device": 0.48047383874671223,
+       "ref_mean": 0.2721471598263424,
+       "ref_lo": 0.19614634557710475,
+       "ref_hi": 0.36094207554026003,
+       "p": 0.0009995002498750624
+      },
+      "cosine": {
+       "device": 0.8765756960080089,
+       "ref_mean": 0.9372518773893309,
+       "ref_lo": 0.9163272941748833,
+       "ref_hi": 0.9548616604392189,
+       "p": 0.0009995002498750624
+      },
+      "s[encoding angles]": {
+       "device": 0.5986416077832131,
+       "ref_mean": 0.6399940216676857,
+       "ref_lo": 0.5644084665488075,
+       "ref_hi": 0.7152464852934584,
+       "p": 0.2868565717141429
+      },
+      "s[first layer]": {
+       "device": 0.566362904862784,
+       "ref_mean": 0.6393839642810483,
+       "ref_lo": 0.5630836702242061,
+       "ref_hi": 0.7170479012856812,
+       "p": 0.06296851574212893
+      },
+      "s[second layer]": {
+       "device": 0.49963743511445596,
+       "ref_mean": 0.5909414921642246,
+       "ref_lo": 0.47370006946830095,
+       "ref_hi": 0.705498520854293,
+       "p": 0.127936031984008
+      }
+     },
+     "signs": {
+      "entries with a nonzero exact value": {
+       "device": 87.0,
+       "ref_mean": 87.0,
+       "ref_lo": 87.0,
+       "ref_hi": 87.0,
+       "p": 1.0
+      },
+      "sign_ok, exact-small half": {
+       "device": 0.37209302325581395,
+       "ref_mean": 0.5195,
+       "ref_lo": 0.3488372093023256,
+       "ref_hi": 0.6744186046511628,
+       "p": 0.09895052473763119
+      },
+      "sign_ok, exact-large half": {
+       "device": 0.7272727272727273,
+       "ref_mean": 0.859159090909091,
+       "ref_lo": 0.7727272727272727,
+       "ref_hi": 0.9545454545454546,
+       "p": 0.015992003998001
+      },
+      "sign_ok, measured-small half": {
+       "device": 0.4186046511627907,
+       "ref_mean": 0.5550196624395646,
+       "ref_lo": 0.3953488372093023,
+       "ref_hi": 0.6976744186046512,
+       "p": 0.10294852573713144
+      },
+      "sign_ok, measured-large half": {
+       "device": 0.6818181818181818,
+       "ref_mean": 0.8234323430886105,
+       "ref_lo": 0.723253931544866,
+       "ref_hi": 0.9318181818181818,
+       "p": 0.014992503748125937
+      },
+      "median relative error, exact-small half": {
+       "device": 13.260152670480517,
+       "ref_mean": 8.197328520755716,
+       "ref_lo": 5.026534241341515,
+       "ref_hi": 12.114737988275936,
+       "p": 0.014992503748125937
+      },
+      "median relative error, exact-large half": {
+       "device": 0.5097579780442019,
+       "ref_mean": 0.4426784387589154,
+       "ref_lo": 0.3561500364371964,
+       "ref_hi": 0.5570304436889981,
+       "p": 0.19090454772613694
+      }
+     },
+     "expected_s_by_group": {
+      "encoding angles": 0.6393338102794457,
+      "first layer": 0.6393180129569147,
+      "second layer": 0.5900438781934305
+     }
+    }
+   },
+   "error_split": {
+    "jacobian (112 entries)": {
+     "error_sq_at_this_shot_count": 1.4084211395854063,
+     "sampling_part": 0.266402225,
+     "device_part": 1.1420189145854063,
+     "device_share_of_error_sq": 0.8108504498317739,
+     "shots_where_sampling_equals_device": 46.65460818513913,
+     "device_part_if_sampling_only_mean": 0.002374090901653134,
+     "device_part_if_sampling_only_95pct": 0.08589817252911228
+    },
+    "loss gradient (54 entries)": {
+     "error_sq_at_this_shot_count": 0.1072121954340561,
+     "sampling_part": 0.01858620414728626,
+     "device_part": 0.08862599128676985,
+     "device_share_of_error_sq": 0.8266409518801596,
+     "shots_where_sampling_equals_device": 41.94300989457215,
+     "device_part_if_sampling_only_mean": 0.00042144710267884853,
+     "device_part_if_sampling_only_95pct": 0.018218956815613724
+    },
+    "loss gradient, circuit weights (24)": {
+     "error_sq_at_this_shot_count": 0.018387920099817878,
+     "sampling_part": 0.0027343388830402145,
+     "device_part": 0.015653581216777665,
+     "device_share_of_error_sq": 0.8512969999762346,
+     "shots_where_sampling_equals_device": 34.93563351636777,
+     "device_part_if_sampling_only_mean": -1.9564938219851417e-05,
+     "device_part_if_sampling_only_95pct": 0.001714833022404462
+    }
+   },
+   "cosine_by_shots": [
+    {
+     "shots": 1,
+     "loc_cos_all": 0.3800340691293469,
+     "loc_cos_circuit": 0.16631093042567052,
+     "ideal_cos_all": 0.4748299213490188,
+     "ideal_cos_circuit": 0.2661931934827962
+    },
+    {
+     "shots": 2,
+     "loc_cos_all": 0.4971241131466589,
+     "loc_cos_circuit": 0.22987189050600945,
+     "ideal_cos_all": 0.5882367809362206,
+     "ideal_cos_circuit": 0.34359134584071227
+    },
+    {
+     "shots": 5,
+     "loc_cos_all": 0.6747170587520969,
+     "loc_cos_circuit": 0.34669591201336725,
+     "ideal_cos_all": 0.7583937463621075,
+     "ideal_cos_circuit": 0.5042356257691233
+    },
+    {
+     "shots": 10,
+     "loc_cos_all": 0.7894721061128196,
+     "loc_cos_circuit": 0.4585348364497754,
+     "ideal_cos_all": 0.8594613637630221,
+     "ideal_cos_circuit": 0.6327141159366959
+    },
+    {
+     "shots": 20,
+     "loc_cos_all": 0.863977571903031,
+     "loc_cos_circuit": 0.5989003001609909,
+     "ideal_cos_all": 0.9207386327705908,
+     "ideal_cos_circuit": 0.7619642258722956
+    },
+    {
+     "shots": 50,
+     "loc_cos_all": 0.9289989083747134,
+     "loc_cos_circuit": 0.7699794183337558,
+     "ideal_cos_all": 0.9653418286979352,
+     "ideal_cos_circuit": 0.8810476849680539
+    },
+    {
+     "shots": 100,
+     "loc_cos_all": 0.9534011133030066,
+     "loc_cos_circuit": 0.8607397645040146,
+     "ideal_cos_all": 0.9822351515838644,
+     "ideal_cos_circuit": 0.9367010563395883
+    },
+    {
+     "shots": 200,
+     "loc_cos_all": 0.9660840117652031,
+     "loc_cos_circuit": 0.9230589756556592,
+     "ideal_cos_all": 0.9912291006439862,
+     "ideal_cos_circuit": 0.9663245846806251
+    },
+    {
+     "shots": 1000,
+     "loc_cos_all": 0.9759091861091224,
+     "loc_cos_circuit": 0.9825470878160285,
+     "ideal_cos_all": 0.998192474036317,
+     "ideal_cos_circuit": 0.9929595091224046
+    },
+    {
+     "shots": 5000,
+     "loc_cos_all": 0.977309567415583,
+     "loc_cos_circuit": 0.9956726783327299,
+     "ideal_cos_all": 0.9996406405275613,
+     "ideal_cos_circuit": 0.9986154897713236
+    }
+   ],
+   "cosine_device_at_200": {
+    "all": 0.9547501709385036,
+    "circuit": 0.7916020765136422
+   },
+   "cosine_without_sampling": {
+    "loc": {
+     "all": 0.9779200295917592,
+     "circuit": 0.9990018782769781,
+     "norm_ratio": 0.8158976694912077
+    },
+    "wn": {
+     "all": 0.9810410047318862,
+     "circuit": 0.9999858411315734,
+     "norm_ratio": 0.8251033838557846
+    }
+   }
+  },
+  {
+   "backend": "iqm_garnet",
+   "shots": 200,
+   "forward_fitted_gate_error_factor": 1.625,
+   "white_noise_f_of_this_group": 0.905,
+   "checks": {
+    "exact <Z> vs the record (PennyLane)": 6.456141110611213e-08,
+    "published-calibration log-likelihood vs white_noise_test.json (Braket circuit path)": 1.1641532182693481e-10,
+    "exact loss gradient rebuilt vs the record": 4.0542218138206465e-08,
+    "device loss gradient rebuilt from counts vs the record": 6.73796720640496e-08,
+    "exact loss vs the record": 4.657817231912276e-08,
+    "device loss vs the record": 1.2433034379810692e-07
+   },
+   "tests": {
+    "ideal": {
+     "rescale": {
+      "s": {
+       "device": 0.7979833179993239,
+       "ref_mean": 0.9993345150064192,
+       "ref_lo": 0.9566447633537458,
+       "ref_hi": 1.0394341468043131,
+       "p": 0.0009995002498750624
+      },
+      "resid_sq": {
+       "device": 0.27398257928544606,
+       "ref_mean": 0.2525366122664729,
+       "ref_lo": 0.17751048653637197,
+       "ref_hi": 0.34162064436517997,
+       "p": 0.5757121439280359
+      },
+      "cosine": {
+       "device": 0.959214865837562,
+       "ref_mean": 0.9754139109329767,
+       "ref_lo": 0.9667322425597392,
+       "ref_hi": 0.9826422928221524,
+       "p": 0.0009995002498750624
+      },
+      "s[encoding angles]": {
+       "device": 0.8490331121880694,
+       "ref_mean": 0.9996202095743975,
+       "ref_lo": 0.9318130290450635,
+       "ref_hi": 1.063363050668602,
+       "p": 0.0009995002498750624
+      },
+      "s[first layer]": {
+       "device": 0.7606502268952469,
+       "ref_mean": 0.9989638389099873,
+       "ref_lo": 0.9318193704760158,
+       "ref_hi": 1.0638007681735147,
+       "p": 0.0009995002498750624
+      },
+      "s[second layer]": {
+       "device": 0.765573865545267,
+       "ref_mean": 0.9995013089310478,
+       "ref_lo": 0.9003126567911817,
+       "ref_hi": 1.093963533881914,
+       "p": 0.0009995002498750624
+      }
+     },
+     "signs": {
+      "entries with a nonzero exact value": {
+       "device": 87.0,
+       "ref_mean": 87.0,
+       "ref_lo": 87.0,
+       "ref_hi": 87.0,
+       "p": 1.0
+      },
+      "sign_ok, exact-small half": {
+       "device": 0.5813953488372093,
+       "ref_mean": 0.5340581395348837,
+       "ref_lo": 0.37209302325581395,
+       "ref_hi": 0.6976744186046512,
+       "p": 0.6606696651674163
+      },
+      "sign_ok, exact-large half": {
+       "device": 0.8636363636363636,
+       "ref_mean": 0.9120340909090907,
+       "ref_lo": 0.8409090909090909,
+       "ref_hi": 0.9772727272727273,
+       "p": 0.33183408295852074
+      },
+      "sign_ok, measured-small half": {
+       "device": 0.6511627906976745,
+       "ref_mean": 0.5665081843860929,
+       "ref_lo": 0.40476190476190477,
+       "ref_hi": 0.7209302325581395,
+       "p": 0.3548225887056472
+      },
+      "sign_ok, measured-large half": {
+       "device": 0.7954545454545454,
+       "ref_mean": 0.8789915811392256,
+       "ref_lo": 0.7954545454545454,
+       "ref_hi": 0.9555555555555556,
+       "p": 0.10094952523738131
+      },
+      "median relative error, exact-small half": {
+       "device": 10.248429881786878,
+       "ref_mean": 8.044850699785597,
+       "ref_lo": 4.937634575714172,
+       "ref_hi": 11.755011509313293,
+       "p": 0.21889055472263869
+      },
+      "median relative error, exact-large half": {
+       "device": 0.2673528900077148,
+       "ref_mean": 0.2593866852978096,
+       "ref_lo": 0.1472310716284422,
+       "ref_hi": 0.39858193505076484,
+       "p": 0.8845577211394303
+      }
+     },
+     "expected_s_by_group": {
+      "encoding angles": 1.0,
+      "first layer": 1.0,
+      "second layer": 1.0
+     }
+    },
+    "wn": {
+     "rescale": {
+      "s": {
+       "device": 0.7979833179993239,
+       "ref_mean": 0.8852439421083882,
+       "ref_lo": 0.8418309748201471,
+       "ref_hi": 0.9281930296777888,
+       "p": 0.0009995002498750624
+      },
+      "resid_sq": {
+       "device": 0.27398257928544606,
+       "ref_mean": 0.25775324912962333,
+       "ref_lo": 0.18404681606883633,
+       "ref_hi": 0.3433264009237217,
+       "p": 0.6476761619190404
+      },
+      "cosine": {
+       "device": 0.959214865837562,
+       "ref_mean": 0.9683552467706468,
+       "ref_lo": 0.9575313461374901,
+       "ref_hi": 0.9773935629246938,
+       "p": 0.09995002498750624
+      },
+      "s[encoding angles]": {
+       "device": 0.8490331121880694,
+       "ref_mean": 0.8846233528772313,
+       "ref_lo": 0.8191824546252234,
+       "ref_hi": 0.9514145688486505,
+       "p": 0.30684657671164417
+      },
+      "s[first layer]": {
+       "device": 0.7606502268952469,
+       "ref_mean": 0.8854812564280743,
+       "ref_lo": 0.8179155558800936,
+       "ref_hi": 0.9519142961798978,
+       "p": 0.0009995002498750624
+      },
+      "s[second layer]": {
+       "device": 0.765573865545267,
+       "ref_mean": 0.8861040206895675,
+       "ref_lo": 0.7839868756772579,
+       "ref_hi": 0.9814269460098739,
+       "p": 0.02498750624687656
+      }
+     },
+     "signs": {
+      "entries with a nonzero exact value": {
+       "device": 87.0,
+       "ref_mean": 87.0,
+       "ref_lo": 87.0,
+       "ref_hi": 87.0,
+       "p": 1.0
+      },
+      "sign_ok, exact-small half": {
+       "device": 0.5813953488372093,
+       "ref_mean": 0.5293488372093024,
+       "ref_lo": 0.37209302325581395,
+       "ref_hi": 0.6976744186046512,
+       "p": 0.6346826586706646
+      },
+      "sign_ok, exact-large half": {
+       "device": 0.8636363636363636,
+       "ref_mean": 0.8986590909090909,
+       "ref_lo": 0.8181818181818182,
+       "ref_hi": 0.9772727272727273,
+       "p": 0.5247376311844077
+      },
+      "sign_ok, measured-small half": {
+       "device": 0.6511627906976745,
+       "ref_mean": 0.5609106951967487,
+       "ref_lo": 0.4186046511627907,
+       "ref_hi": 0.6976744186046512,
+       "p": 0.2978510744627686
+      },
+      "sign_ok, measured-large half": {
+       "device": 0.7954545454545454,
+       "ref_mean": 0.8665308751249778,
+       "ref_lo": 0.7555555555555555,
+       "ref_hi": 0.9545454545454546,
+       "p": 0.21989005497251374
+      },
+      "median relative error, exact-small half": {
+       "device": 10.248429881786878,
+       "ref_mean": 8.116398129105105,
+       "ref_lo": 5.006375792800602,
+       "ref_hi": 11.93739680635421,
+       "p": 0.23588205897051473
+      },
+      "median relative error, exact-large half": {
+       "device": 0.2673528900077148,
+       "ref_mean": 0.2749258227862981,
+       "ref_lo": 0.17419314413086837,
+       "ref_hi": 0.4111967752844937,
+       "p": 0.9645177411294353
+      }
+     },
+     "expected_s_by_group": {
+      "encoding angles": 0.8844759888628185,
+      "first layer": 0.8844615831333005,
+      "second layer": 0.8875231033963006
+     }
+    },
+    "loc": {
+     "rescale": {
+      "s": {
+       "device": 0.7979833179993239,
+       "ref_mean": 0.8432552825964614,
+       "ref_lo": 0.7982006665132498,
+       "ref_hi": 0.8884400128636343,
+       "p": 0.050974512743628186
+      },
+      "resid_sq": {
+       "device": 0.27398257928544606,
+       "ref_mean": 0.2581697075983243,
+       "ref_lo": 0.1865753919227498,
+       "ref_hi": 0.34851588787576654,
+       "p": 0.671664167916042
+      },
+      "cosine": {
+       "device": 0.959214865837562,
+       "ref_mean": 0.9652283083792731,
+       "ref_lo": 0.9527049274627932,
+       "ref_hi": 0.975312277926772,
+       "p": 0.28285857071464265
+      },
+      "s[encoding angles]": {
+       "device": 0.8490331121880694,
+       "ref_mean": 0.8463728737312155,
+       "ref_lo": 0.778224046548296,
+       "ref_hi": 0.9159707770213071,
+       "p": 0.9425287356321839
+      },
+      "s[first layer]": {
+       "device": 0.7606502268952469,
+       "ref_mean": 0.8450621807363691,
+       "ref_lo": 0.775336467463508,
+       "ref_hi": 0.9132155629435837,
+       "p": 0.0239880059970015
+      },
+      "s[second layer]": {
+       "device": 0.765573865545267,
+       "ref_mean": 0.8324788619101503,
+       "ref_lo": 0.7273088200788985,
+       "ref_hi": 0.9342098046956678,
+       "p": 0.22688655672163918
+      }
+     },
+     "signs": {
+      "entries with a nonzero exact value": {
+       "device": 87.0,
+       "ref_mean": 87.0,
+       "ref_lo": 87.0,
+       "ref_hi": 87.0,
+       "p": 1.0
+      },
+      "sign_ok, exact-small half": {
+       "device": 0.5813953488372093,
+       "ref_mean": 0.5282906976744186,
+       "ref_lo": 0.37209302325581395,
+       "ref_hi": 0.6744186046511628,
+       "p": 0.6036981509245377
+      },
+      "sign_ok, exact-large half": {
+       "device": 0.8636363636363636,
+       "ref_mean": 0.8938295454545455,
+       "ref_lo": 0.7954545454545454,
+       "ref_hi": 0.9772727272727273,
+       "p": 0.6316841579210395
+      },
+      "sign_ok, measured-small half": {
+       "device": 0.6511627906976745,
+       "ref_mean": 0.5613457169296009,
+       "ref_lo": 0.40476190476190477,
+       "ref_hi": 0.7142857142857143,
+       "p": 0.3118440779610195
+      },
+      "sign_ok, measured-large half": {
+       "device": 0.7954545454545454,
+       "ref_mean": 0.860418958023809,
+       "ref_lo": 0.75,
+       "ref_hi": 0.9545454545454546,
+       "p": 0.2608695652173913
+      },
+      "median relative error, exact-small half": {
+       "device": 10.248429881786878,
+       "ref_mean": 8.06279945932521,
+       "ref_lo": 4.994853858883013,
+       "ref_hi": 11.828716541363617,
+       "p": 0.22588705647176413
+      },
+      "median relative error, exact-large half": {
+       "device": 0.2673528900077148,
+       "ref_mean": 0.29338589139304383,
+       "ref_lo": 0.19632941769140674,
+       "ref_hi": 0.44052488775716964,
+       "p": 0.7146426786606697
+      }
+     },
+     "expected_s_by_group": {
+      "encoding angles": 0.8464733712539412,
+      "first layer": 0.8464879722233936,
+      "second layer": 0.8327531964089229
+     }
+    }
+   },
+   "error_split": {
+    "jacobian (112 entries)": {
+     "error_sq_at_this_shot_count": 0.4761716292068444,
+     "sampling_part": 0.2632893375,
+     "device_part": 0.21288229170684442,
+     "device_share_of_error_sq": 0.44707050703848294,
+     "shots_where_sampling_equals_device": 247.3567297580299,
+     "device_part_if_sampling_only_mean": -0.0004099828121303259,
+     "device_part_if_sampling_only_95pct": 0.0763654898939006
+    },
+    "loss gradient (54 entries)": {
+     "error_sq_at_this_shot_count": 0.02758329188463599,
+     "sampling_part": 0.019174153468919732,
+     "device_part": 0.008409138415716257,
+     "device_share_of_error_sq": 0.3048634822444881,
+     "shots_where_sampling_equals_device": 456.031344021742,
+     "device_part_if_sampling_only_mean": 0.000510666559048082,
+     "device_part_if_sampling_only_95pct": 0.020220421976946453
+    },
+    "loss gradient, circuit weights (24)": {
+     "error_sq_at_this_shot_count": 0.006219425921952666,
+     "sampling_part": 0.0028015747903669353,
+     "device_part": 0.0034178511315857306,
+     "device_share_of_error_sq": 0.549544471543871,
+     "shots_where_sampling_equals_device": 163.93778912583178,
+     "device_part_if_sampling_only_mean": -4.668781319360614e-05,
+     "device_part_if_sampling_only_95pct": 0.001487630995533478
+    }
+   },
+   "cosine_by_shots": [
+    {
+     "shots": 1,
+     "loc_cos_all": 0.4252105440217492,
+     "loc_cos_circuit": 0.22064867638947788,
+     "ideal_cos_all": 0.45178756520488067,
+     "ideal_cos_circuit": 0.25486011747634446
+    },
+    {
+     "shots": 2,
+     "loc_cos_all": 0.5729242132431726,
+     "loc_cos_circuit": 0.29371140559016407,
+     "ideal_cos_all": 0.5983115496153112,
+     "ideal_cos_circuit": 0.3280785687633811
+    },
+    {
+     "shots": 5,
+     "loc_cos_all": 0.7285107674240144,
+     "loc_cos_circuit": 0.4502333767307863,
+     "ideal_cos_all": 0.7554920288677888,
+     "ideal_cos_circuit": 0.50183081570132
+    },
+    {
+     "shots": 10,
+     "loc_cos_all": 0.8379189913203186,
+     "loc_cos_circuit": 0.5723179506947751,
+     "ideal_cos_all": 0.8557525348105669,
+     "ideal_cos_circuit": 0.6442306283083562
+    },
+    {
+     "shots": 20,
+     "loc_cos_all": 0.9045086299433452,
+     "loc_cos_circuit": 0.7002758267821635,
+     "ideal_cos_all": 0.9171935859713478,
+     "ideal_cos_circuit": 0.7586215492656677
+    },
+    {
+     "shots": 50,
+     "loc_cos_all": 0.9570296553882768,
+     "loc_cos_circuit": 0.846893592347887,
+     "ideal_cos_all": 0.9673964580048796,
+     "ideal_cos_circuit": 0.8825062745000228
+    },
+    {
+     "shots": 100,
+     "loc_cos_all": 0.9755124114007703,
+     "loc_cos_circuit": 0.9128825344251263,
+     "ideal_cos_all": 0.982809380521777,
+     "ideal_cos_circuit": 0.9362740244186315
+    },
+    {
+     "shots": 200,
+     "loc_cos_all": 0.985944533297402,
+     "loc_cos_circuit": 0.953552096174063,
+     "ideal_cos_all": 0.9913694825275416,
+     "ideal_cos_circuit": 0.9666115594813216
+    },
+    {
+     "shots": 1000,
+     "loc_cos_all": 0.994662845300249,
+     "loc_cos_circuit": 0.9901481709246522,
+     "ideal_cos_all": 0.998250430488244,
+     "ideal_cos_circuit": 0.9931647156662078
+    },
+    {
+     "shots": 5000,
+     "loc_cos_all": 0.9963673735641848,
+     "loc_cos_circuit": 0.9979644460781749,
+     "ideal_cos_all": 0.9996433389946038,
+     "ideal_cos_circuit": 0.9985976589682893
+    }
+   ],
+   "cosine_device_at_200": {
+    "all": 0.9907829921607251,
+    "circuit": 0.9382931600031686
+   },
+   "cosine_without_sampling": {
+    "loc": {
+     "all": 0.9967795803268393,
+     "circuit": 0.9999115476573761,
+     "norm_ratio": 0.9161625162395489
+    },
+    "wn": {
+     "all": 0.9981193942767395,
+     "circuit": 0.9999977741843991,
+     "norm_ratio": 0.9336679961492317
+    }
+   }
+  }
+ ]
+}

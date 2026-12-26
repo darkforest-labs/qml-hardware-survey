@@ -19,3 +19,7 @@ epistemological_style_guide.md
 *.manifest.json
 *.manifest.json.tmp
 manifests/
+
+# The public queue dataset read by analysis/2026-12-25-queue-stall is fetched
+# from Zenodo, not stored here; analysis/README.md says how.
+analysis/**/data/

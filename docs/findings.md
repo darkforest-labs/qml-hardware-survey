@@ -3,7 +3,10 @@
 What this project did and what it observed, April to December 2026, in one
 place. Every section names the note, record or test that holds the evidence.
 The few sentences that interpret instead of report begin with "Reading:".
-Status: `v0.1.0`, written 2026-12-23. Dates are UTC.
+Status: `v0.1.0`, written 2026-12-23. Dates are UTC. A free re-analysis of the
+stored data, made on 2026-12-25, is in
+[`reanalysis-2026-12-25.md`](reanalysis-2026-12-25.md); where it bears on a
+statement below, a note dated 2026-12-25 says so.
 
 **What kind of project this is.** An integration survey. One small hybrid
 quantum-classical model was run through seven of the backends that can be
@@ -38,7 +41,10 @@ this is not").
    exact gradient 0.955 and 0.991; sampling alone, on a simulator, gives
    0.991.
 7. **Turnaround ranged from 5 seconds to 5.5 hours,** and the queue figures
-   did not predict which.
+   did not predict which. *(2026-12-25: the queue's history would have. A
+   public minute-by-minute record shows that the device had cleared almost
+   nothing for ten hours before that task was submitted; re-analysis,
+   section A.)*
 8. **The hybrid model did not beat a same-size classical network** on two of
    three tasks. On the third, parity, it did at the 30-epoch budget used
    here; most of that gap closes when the classical network is trained
@@ -347,6 +353,16 @@ at 6.6e-5 (`local-sims.md`). It describes this circuit family on one batch.
   first Cepheus call; why that task waited 5.5 hours at an unchanged queue
   position; and what the noise beyond the published calibration is on either
   device.
+  *(2026-12-25, from the re-analysis. The wait: a public queue record shows a
+  stretch of 15 h 25 min in which the device's queue count fell by five in
+  all, with the device reporting `ONLINE` for all of it but a scheduled
+  two-hour pause; why it was not executing is still unknown. The first
+  call's error:
+  still unexplained, but an error that depends on what other qubits hold also
+  describes held-out circuits of the two later Cepheus tasks, on other
+  qubits. The extra noise: on both devices a fitted readout model describes
+  held-out circuits better, and coherent error terms did not carry over to
+  held-out circuits; what turned the Cepheus gradient is not identified.)*
 - **Two of the ten charges were not checked against AWS's billing estimate**
   (June and October, $0.46 together), and the four of 2026-12-22 were checked
   as one total. No invoice was read.
@@ -389,6 +405,7 @@ hardware call was approved by the owner beforehand with its cost stated.
 | the cost estimates, the cap stopping a run, and the receipt | `tests/test_smoke.py`, `tests/test_forward_only.py`, `tests/test_receipt.py` |
 | the noise-model comparisons | `python scripts/analyse_task_details.py <file>.task_details.json --fit-noise-scale` |
 | the same results as flat tables | `python scripts/build_hf_dataset.py` (19 runs) |
+| the notes dated 2026-12-25 | `docs/reanalysis-2026-12-25.md`; scripts, outputs and commands in `analysis/`; `tests/test_analysis_scripts.py` |
 
 Reproducing the free parts needs no AWS account:
 `pip install -e .[dev,braket]`, then `python -m pytest` and the commands in
