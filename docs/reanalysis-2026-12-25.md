@@ -9,7 +9,10 @@ device. Dates are UTC.
 **What kind of work this is.** A second look at data the survey had already
 paid for. Each analysis was chosen because a published paper asks the question
 it answers; the paper is named where it is used. It is not a benchmark of
-either device and it makes no claim beyond the tasks described.
+either device and it makes no claim beyond the tasks described. The papers
+came from an arXiv scan of the same date, in
+[`docs/arxiv-scan-2026-12-25/`](arxiv-scan-2026-12-25/README.md), which also
+lists the candidate follow-up runs and what the stored data cannot settle.
 
 **How to read the numbers.** Every hardware figure comes from three paid calls
 per device (four tasks): 4 circuits x 100 shots, 52 x 200 and 57 x 200, on 4

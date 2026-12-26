@@ -9,7 +9,9 @@ classical baseline.
 **Start with [`docs/findings.md`](docs/findings.md)**: what was done and
 observed, in one place, with the limits stated. A later free re-analysis of
 the stored hardware data is in
-[`docs/reanalysis-2026-12-25.md`](docs/reanalysis-2026-12-25.md).
+[`docs/reanalysis-2026-12-25.md`](docs/reanalysis-2026-12-25.md), and the
+arXiv scan that prompted it, with its literature notes, is in
+[`docs/arxiv-scan-2026-12-25/`](docs/arxiv-scan-2026-12-25/README.md).
 
 ## What this is
 

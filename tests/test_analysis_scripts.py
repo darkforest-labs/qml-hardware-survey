@@ -87,7 +87,8 @@ def test_analysis_files_hold_no_account_identifier():
         and "__pycache__" not in p.parts
     ]
     files.append(ROOT / "docs" / "reanalysis-2026-12-25.md")
-    assert len(files) > 20
+    files.extend((ROOT / "docs" / "arxiv-scan-2026-12-25").glob("*.md"))
+    assert len(files) > 26
     for file in files:
         text = file.read_text(encoding="utf-8")
         found = re.search(r"(?<![\d.])\d{12}(?!\d)|s3://|quantum-task/|AKIA", text)
